@@ -48,6 +48,7 @@ import { NewsView } from './components/NewsView';
 import { SectorDetailView } from './components/SectorDetailView';
 import { SecurityAnalysisView } from './components/SecurityAnalysisView';
 import { SettingsView } from './components/SettingsView';
+import { StockQuickLookModal } from './components/StockQuickLookModal';
 import { UpdateModal } from './components/UpdateModal';
 import { WatchlistView } from './components/WatchlistView';
 import { formatClockTime } from './utils/format';
@@ -159,10 +160,15 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.2.0');
+  const [appVersion, setAppVersion] = useState('1.2.1');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [quickLook, setQuickLook] = useState<{
+    code: string;
+    siblingCodes?: string[];
+    contextLabel?: string;
+  } | null>(null);
 
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
@@ -288,7 +294,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.2.0'),
+        window.finDockApi.getAppVersion().catch(() => '1.2.1'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
       ]);
@@ -411,15 +417,31 @@ export const App: React.FC = () => {
     setPage('indices');
   };
 
+  const handleOpenQuickLook = (
+    identifier: string,
+    siblingCodes?: string[],
+    contextLabel?: string,
+  ) => {
+    if (isMutualFundId(identifier)) {
+      setQuickLook(null);
+      setActiveFundDetailId(identifier);
+      setPage('holdings');
+      return;
+    }
+    setQuickLook({ code: identifier, siblingCodes, contextLabel });
+    void refreshQuotes([identifier], false);
+  };
+
   const handleInspectHoldingAsset = (identifier: string) => {
     if (isMutualFundId(identifier)) {
       setActiveFundDetailId(identifier);
       setPage('holdings');
     } else {
-      setSelectedWatchlistCode(identifier);
-      setActiveFundDetailId(null);
-      setPage('watchlist');
-      void refreshQuotes([identifier], false);
+      handleOpenQuickLook(
+        identifier,
+        holdings.filter((h) => !isMutualFundId(h.code)).map((h) => h.code),
+        '持有统计',
+      );
     }
   };
 
@@ -668,7 +690,7 @@ export const App: React.FC = () => {
                 watchlist={watchlist}
                 amountUnit={settings.amountUnit}
                 onBack={() => setActiveSector(null)}
-                onInspectStock={handleInspectHoldingAsset}
+                onInspectStock={handleOpenQuickLook}
                 onAddWatchlist={handleAddWatchlistFromGlobal}
               />
             ) : (
@@ -691,7 +713,7 @@ export const App: React.FC = () => {
               amountUnit={settings.amountUnit}
               onRefresh={() => void refreshGlobalMarket(true)}
               onInspectIndex={handleInspectIndex}
-              onInspectStock={handleInspectHoldingAsset}
+              onInspectStock={handleOpenQuickLook}
               onAddWatchlist={handleAddWatchlistFromGlobal}
             />
           )}
@@ -806,6 +828,31 @@ export const App: React.FC = () => {
           )}
         </div>
       </main>
+
+      {quickLook && (
+        <StockQuickLookModal
+          code={quickLook.code}
+          siblingCodes={quickLook.siblingCodes}
+          contextLabel={quickLook.contextLabel}
+          quote={quotes[quickLook.code]}
+          inWatchlist={watchlist.includes(quickLook.code)}
+          onChangeCode={(nextCode) => {
+            setQuickLook((prev) => (prev ? { ...prev, code: nextCode } : null));
+            void refreshQuotes([nextCode], false);
+          }}
+          onAddWatchlist={handleAddWatchlistFromGlobal}
+          onRefreshQuote={(c) => refreshQuotes([c], true)}
+          onClose={() => setQuickLook(null)}
+          adjust={settings.chartAdjust}
+          onAdjustChange={(adj) => void updateSettings({ chartAdjust: adj })}
+          subIndicator={settings.chartSubIndicator}
+          onSubIndicatorChange={(sub) => void updateSettings({ chartSubIndicator: sub })}
+          showBoll={settings.chartShowBoll}
+          onToggleBoll={() => void updateSettings({ chartShowBoll: !settings.chartShowBoll })}
+          amountUnit={settings.amountUnit}
+          resolvedTheme={resolvedTheme}
+        />
+      )}
 
       {updateModalOpen && updateState && (
         <UpdateModal

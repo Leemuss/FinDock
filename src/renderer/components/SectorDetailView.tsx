@@ -35,7 +35,7 @@ interface SectorDetailViewProps {
   watchlist: string[];
   amountUnit: AmountUnit;
   onBack: () => void;
-  onInspectStock: (code: string) => void;
+  onInspectStock: (code: string, siblingCodes?: string[], contextLabel?: string) => void;
   onAddWatchlist: (code: string, name?: string) => Promise<void>;
 }
 
@@ -87,7 +87,10 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
       setDebouncedKeyword(keyword.trim());
       setPage(1);
     }, 180);
-    return () => window.clearTimeout(timer);
+    const pageStockCodes = useMemo(() => items.map((s) => s.code), [items]);
+  const contextLabel = `${sector.name} · 第 ${currentPage} 页`;
+
+  return () => window.clearTimeout(timer);
   }, [keyword]);
 
   const loadPage = useCallback(
@@ -130,6 +133,9 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
     () => buildPageNumbers(currentPage, totalPages),
     [currentPage, totalPages],
   );
+
+  const pageStockCodes = useMemo(() => items.map((s) => s.code), [items]);
+  const contextLabel = `${sector.name} · 第 ${currentPage} 页`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -325,12 +331,15 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
                 {items.map((stock, idx) => {
                   const rank = rangeStart + idx;
                   const inWl = watchlist.includes(stock.code);
-                  return (
+                  const pageStockCodes = useMemo(() => items.map((s) => s.code), [items]);
+  const contextLabel = `${sector.name} · 第 ${currentPage} 页`;
+
+  return (
                     <tr
                       key={stock.code}
                       style={{ cursor: 'pointer' }}
-                      onClick={() => onInspectStock(stock.code)}
-                      title="点击查看该股分时与多周期 K 线"
+                      onClick={() => onInspectStock(stock.code, pageStockCodes, contextLabel)}
+                      title="点击在悬浮窗中查看该股分时与多周期 K 线"
                     >
                       <td className="tabular text-muted">{rank}</td>
                       <td>
@@ -385,8 +394,8 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => onInspectStock(stock.code)}
-                            title={`查看 ${stock.name} K 线`}
+                            onClick={() => onInspectStock(stock.code, pageStockCodes, contextLabel)}
+                            title={`在悬浮窗查看 ${stock.name} K 线`}
                           >
                             <CandlestickChart size={12} />
                             K线

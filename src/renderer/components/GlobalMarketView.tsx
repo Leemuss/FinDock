@@ -40,7 +40,7 @@ interface GlobalMarketViewProps {
   amountUnit: AmountUnit;
   onRefresh: () => void;
   onInspectIndex: (index: MarketIndex) => void;
-  onInspectStock: (identifier: string) => void;
+  onInspectStock: (identifier: string, siblingCodes?: string[], contextLabel?: string) => void;
   onAddWatchlist: (identifier: string, label?: string) => Promise<void>;
 }
 
@@ -148,7 +148,7 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
         return;
       }
     }
-    onInspectStock(s.identifier);
+    onInspectStock(s.identifier, undefined, '全球检索');
   };
 
   return (
@@ -406,7 +406,13 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
                     <tr
                       key={row.code}
                       style={{ cursor: 'pointer' }}
-                      onClick={() => onInspectStock(row.code)}
+                      onClick={() =>
+                        onInspectStock(
+                          row.code,
+                          hotRows.map((r) => r.code),
+                          activeTabMeta.label,
+                        )
+                      }
                     >
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -458,8 +464,14 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            title="打开分时与多周期 K 线"
-                            onClick={() => onInspectStock(row.code)}
+                            title="在悬浮窗打开分时与多周期 K 线"
+                            onClick={() =>
+                              onInspectStock(
+                                row.code,
+                                hotRows.map((r) => r.code),
+                                activeTabMeta.label,
+                              )
+                            }
                           >
                             <CandlestickChart size={12} />
                             K线

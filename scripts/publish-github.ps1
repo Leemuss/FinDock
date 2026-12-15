@@ -18,12 +18,12 @@ $ErrorActionPreference = 'Stop'
 $RepoUrl = "https://github.com/$Owner/$Repo"
 $GitRemote = "$RepoUrl.git"
 $PagesUrl = "https://$($Owner.ToLower()).github.io/$Repo/"
-$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows 全球股市、国际股指、A股与基金只读行情工作台｜37个全球主要股指、美股/港股/A股多周期K线、对数回归通道(±1.5σ)与持仓隐私统计 | Cross-platform Global Stocks, Indices & Fund Workbench'
+$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows 全球股市、A股与基金只读行情工作台｜SSE实时推送、14周期K线、逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/ETF每日数据与±1.5σ对数回归通道'
 $Topics = @(
-  'global-stocks', 'world-indices', 'a-share', 'us-stocks', 'hk-stocks',
-  'stock-market', 'mutual-fund', 'kline-chart', 'candlestick-chart', 'quantitative-analysis',
-  'log-regression', 'electron', 'react', 'typescript', 'macos-app',
-  'windows-app', 'desktop-app', 'finance', 'open-source', 'findock'
+  'stock-market', 'a-share', 'global-stocks', 'world-indices', 'us-stocks',
+  'hk-stocks', 'stock-screener', 'candlestick-chart', 'kline-chart', 'capital-flow',
+  'quantitative-analysis', 'log-regression', 'mutual-fund', 'electron', 'react',
+  'typescript', 'macos-app', 'windows-app', 'open-source', 'findock'
 )
 
 if ($Proxy) {

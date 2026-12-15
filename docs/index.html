@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FinDock（财坞）— 跨平台 macOS &amp; Windows 全球股市、国际股指与基金只读行情工作台</title>
+    <title>FinDock（财坞）— 跨平台 macOS &amp; Windows 全球股市、A股与基金只读行情工作台 | 实时推送 · 14周期K线 · 综合选股</title>
     <meta
       name="description"
-      content="FinDock（财坞）是一款开源免费、纯本地只读的 macOS 与 Windows 全球股市、国际股指、A股及公募基金桌面行情工作台。收录 37 个全球主要股指，支持美股/港股/A股高分多周期 K 线与技术指标、±1.5σ 对数回归通道、持仓隐私统计及基金估值/确认净值分离展示。"
+      content="FinDock（财坞）是一款开源免费、纯本地只读的 macOS 与 Windows 全球股市、A股及公募基金桌面行情工作台。支持单焦点 SSE 实时推送、14 周期专业 K 线与 3×3 盘口、分时逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/分红/ETF 每日数据中心及 ±1.5σ 对数回归通道。"
     />
     <meta
       name="keywords"
-      content="FinDock,财坞,全球股指,国际指数,美股行情,港股行情,A股行情软件,macOS看盘软件,Windows股票客户端,专业K线图,中证红利全收益,H00922,对数回归通道,基金估值,开源股票分析"
+      content="FinDock,财坞,开源看盘软件,macOS股票软件,Windows行情客户端,A股看盘,全球股指,美股行情,港股行情,美股粉单,SSE实时行情,14周期K线图,分时逐笔成交,主力资金流向,综合选股,涨停复盘,龙虎榜,大宗交易,每日ETF,中证红利全收益,H00922,对数回归通道,公募基金估值"
     />
     <link rel="canonical" href="https://leemuss.github.io/FinDock/" />
     <link rel="icon" type="image/svg+xml" href="./assets/findock-icon.svg" />
@@ -19,18 +19,18 @@
     <!-- OpenGraph & Twitter Card -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="FinDock 财坞" />
-    <meta property="og:title" content="FinDock（财坞）— 克制、顺滑的 macOS & Windows A股与基金看盘分析工作台" />
+    <meta property="og:title" content="FinDock（财坞）— 跨平台 macOS & Windows 全球股市、A股与基金只读行情工作台" />
     <meta
       property="og:description"
-      content="开源免费、纯本地只读。融合 macOS 原生设计语言、高性能多周期专业 K 线与 ±1.5σ 对数回归通道，告别臃肿广告与弹窗干扰。"
+      content="开源免费、纯本地只读。融合 macOS 原生设计语言、SSE 实时推送、14 周期 K 线、逐笔主力资金流、多因子综合选股、每日数据中心与 ±1.5σ 对数回归通道。"
     />
     <meta property="og:url" content="https://leemuss.github.io/FinDock/" />
-    <meta property="og:image" content="https://leemuss.github.io/FinDock/assets/findock-icon.png" />
+    <meta property="og:image" content="https://leemuss.github.io/FinDock/screenshots/02-watchlist-kline.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="FinDock（财坞）— macOS & Windows A-Share & Fund Workbench" />
+    <meta name="twitter:title" content="FinDock（财坞）— macOS & Windows Global Stock, Screener & Fund Workbench" />
     <meta
       name="twitter:description"
-      content="Open-source read-only A-share & mutual fund desktop client with multi-period candlestick charts and ±1.5σ log-regression channel analysis."
+      content="Open-source read-only stock & fund desktop client with SSE real-time quotes, 14-period K-line charts, intraday order-flow, multi-factor screener, daily data center & ±1.5σ log-regression channels."
     />
 
     <!-- Structured Data (JSON-LD) -->
@@ -47,12 +47,13 @@
         "url": "https://leemuss.github.io/FinDock/",
         "downloadUrl": "https://github.com/Leemuss/FinDock/releases/latest",
         "codeRepository": "https://github.com/Leemuss/FinDock",
+        "screenshot": "https://leemuss.github.io/FinDock/screenshots/02-watchlist-kline.png",
         "offers": {
           "@type": "Offer",
           "price": "0",
           "priceCurrency": "CNY"
         },
-        "description": "开源跨平台只读全球股市、国际股指、A股与公募基金行情桌面工作台，支持 37 个全球主要股指、美股/港股/A股多周期 K 线与 ±1.5σ 对数回归通道。"
+        "description": "开源跨平台只读全球股市、A股与公募基金行情桌面工作台，支持 SSE 实时推送、14 周期专业 K 线、逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/分红/ETF 每日数据中心及 ±1.5σ 对数回归通道。"
       }
     </script>
 
@@ -720,11 +721,11 @@
         <div class="container">
           <div class="pill-tag">✨ MIT 开源免费 · 纯本地只读 · 兼容 macOS &amp; Windows · 无广告零账号</div>
           <h1>
-            把 <span class="gradient-text">专业多周期看盘</span> 与<br />
-            对数回归通道装进原生桌面工作台
+            把 <span class="gradient-text">实时多周期看盘</span>、<br />
+            多因子选股与对数通道装进原生桌面
           </h1>
           <p class="hero-sub">
-            <strong>FinDock（财坞）</strong> 专为全球股市与基金长期观察者打造。收录 <strong>37 个全球主要股指</strong>并支持美股、港股、A 股与公募基金检索，呈现多周期 K 线、±1.5σ 对数回归通道、个股局部通道阶段观察与持仓隐私统计。
+            <strong>FinDock（财坞）</strong> 专为全球股市与基金长期观察者打造。内置 <strong>SSE 实时推送</strong>、<strong>14 周期专业 K 线</strong>、<strong>分时逐笔与主力资金流</strong>、<strong>多因子综合选股</strong>、<strong>涨停/龙虎榜/大宗/ETF 每日数据中心</strong> 与 <strong>±1.5σ 对数回归通道</strong>。
           </p>
 
           <div class="hero-cta">
@@ -753,154 +754,93 @@
             <span>100% 本机原子存储与隐私保护</span>
           </div>
 
-          <!-- Interactive macOS App Window Preview -->
+          <!-- Interactive Real Screenshot Showcase inside macOS Window Frame -->
           <div class="app-window">
-            <div class="mac-titlebar">
+            <div class="mac-titlebar" style="flex-wrap: wrap; gap: 8px">
               <div class="traffic-lights">
                 <span class="tl r"></span>
                 <span class="tl y"></span>
                 <span class="tl g"></span>
               </div>
-              <div class="preview-tabs">
-                <button type="button" class="preview-tab active" data-view="kline">
-                  多周期专业 K 线
+              <div class="preview-tabs" style="flex-wrap: wrap">
+                <button
+                  type="button"
+                  class="preview-tab active"
+                  data-img="./screenshots/02-watchlist-kline.png"
+                  data-caption="自选股 · 14 周期专业 K 线、独立均线复权条与紧凑 3×3 动态着色盘口头部"
+                >
+                  14周期 K线
                 </button>
-                <button type="button" class="preview-tab" data-view="channel">
-                  H00922 对数回归通道 (±1.5σ)
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/01-market-overview.png"
+                  data-caption="市场概览 · A 股 10 大指数、27 个全球股指速览、全市场广度与行业主力资金流"
+                >
+                  市场概览
+                </button>
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/03-intraday-orderflow.png"
+                  data-caption="盘中逐笔 & 主力资金流 · 手数/金额大单高亮与分钟级超大单/大单资金曲线"
+                >
+                  逐笔资金流
+                </button>
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/04-stock-screener.png"
+                  data-caption="多因子综合选股 · 8 套客观策略预设与市场/行业/概念/估值/ROE/资金流自由组合"
+                >
+                  综合选股
+                </button>
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/05-daily-data.png"
+                  data-caption="股票每日数据中心 · 每日股票、主力资金流、涨停复盘、龙虎榜、大宗交易、分红与 ETF"
+                >
+                  每日数据
+                </button>
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/06-index-channel-dark.png"
+                  data-caption="深色模式 · 中证红利全收益 H00922 与全球核验基准 ±1.5σ 对数回归通道"
+                >
+                  对数回归通道
+                </button>
+                <button
+                  type="button"
+                  class="preview-tab"
+                  data-img="./screenshots/07-quicklook-dark.png"
+                  data-caption="深色模式 · macOS Quick Look 悬浮看盘窗（支持 ‹ 1 / 25 › 连看与 Esc 关闭）"
+                >
+                  Quick Look 悬浮窗
                 </button>
               </div>
               <span style="font-size: 11.5px; color: var(--text-3)">FinDock 1.4.0</span>
             </div>
 
-            <div class="app-body">
-              <div class="mock-sidebar">
-                <div class="mock-nav">市场概览</div>
-                <div class="mock-nav">全球市场</div>
-                <div class="mock-nav">实时消息</div>
-                <div class="mock-nav">指数行情</div>
-                <div class="mock-nav" id="navChannel">指数分析</div>
-                <div class="mock-nav">个股分析</div>
-                <div class="mock-nav active" id="navKline">自选股</div>
-                <div class="mock-nav">持有统计</div>
-                <div class="mock-nav">应用设置</div>
-              </div>
-
-              <!-- View 1: Pro K-Line Preview with Trend Pill & Day Range Bar -->
-              <div class="mock-main" id="viewKline">
-                <div class="mock-quote-row">
-                  <div>
-                    <span style="font-weight: 700; font-size: 16px">贵州茅台</span>
-                    <span style="color: var(--text-3); font-size: 12px; margin-left: 6px">600519 · 前复权</span>
-                    <div class="tabular" style="margin-top: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-                      <span style="font-size: 26px; font-weight: 800">1550.60</span>
-                      <span class="mock-trend-pill">↗ +1.47%</span>
-                      <span style="font-size: 12.5px; font-weight: 600; color: var(--rise)">+22.40 今日</span>
-                    </div>
-                  </div>
-                  <div class="mock-range-bar">
-                    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-3)">
-                      <span>日内区间</span>
-                      <span class="tabular">1524.0 — 1558.2</span>
-                    </div>
-                    <div class="mock-range-track">
-                      <div style="width: 78%; height: 100%; border-radius: 99px; background: var(--rise); opacity: 0.45"></div>
-                      <span class="mock-range-dot"></span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="mock-chart-box">
-                  <div class="tabular" style="font-size: 11px; margin-bottom: 8px; display: flex; gap: 14px; flex-wrap: wrap">
-                    <span style="color: #f59e0b">MA5: 1538.20</span>
-                    <span style="color: #3b82f6">MA10: 1524.85</span>
-                    <span style="color: #a855f7">MA20: 1506.40</span>
-                    <span style="color: #06b6d4">MA60: 1482.10</span>
-                  </div>
-                  <svg viewBox="0 0 760 215" width="100%" style="display: block">
-                    <g stroke="currentColor" stroke-opacity="0.08">
-                      <line x1="0" y1="30" x2="760" y2="30" />
-                      <line x1="0" y1="80" x2="760" y2="80" />
-                      <line x1="0" y1="130" x2="760" y2="130" />
-                      <line x1="0" y1="168" x2="760" y2="168" />
-                    </g>
-                    <g>
-                      <line x1="35" y1="108" x2="35" y2="146" stroke="#2ecc71" stroke-width="1.5" /><rect x="29" y="114" width="12" height="24" fill="#2ecc71" rx="1" />
-                      <line x1="72" y1="112" x2="72" y2="148" stroke="#ff4d4f" stroke-width="1.5" /><rect x="66" y="120" width="12" height="18" fill="#ff4d4f" rx="1" />
-                      <line x1="109" y1="102" x2="109" y2="134" stroke="#ff4d4f" stroke-width="1.5" /><rect x="103" y="108" width="12" height="18" fill="#ff4d4f" rx="1" />
-                      <line x1="146" y1="92" x2="146" y2="124" stroke="#ff4d4f" stroke-width="1.5" /><rect x="140" y="98" width="12" height="16" fill="#ff4d4f" rx="1" />
-                      <line x1="183" y1="95" x2="183" y2="126" stroke="#2ecc71" stroke-width="1.5" /><rect x="177" y="102" width="12" height="16" fill="#2ecc71" rx="1" />
-                      <line x1="220" y1="106" x2="220" y2="138" stroke="#2ecc71" stroke-width="1.5" /><rect x="214" y="112" width="12" height="18" fill="#2ecc71" rx="1" />
-                      <line x1="257" y1="98" x2="257" y2="132" stroke="#ff4d4f" stroke-width="1.5" /><rect x="251" y="104" width="12" height="20" fill="#ff4d4f" rx="1" />
-                      <line x1="294" y1="84" x2="294" y2="116" stroke="#ff4d4f" stroke-width="1.5" /><rect x="288" y="90" width="12" height="19" fill="#ff4d4f" rx="1" />
-                      <line x1="331" y1="74" x2="331" y2="104" stroke="#ff4d4f" stroke-width="1.5" /><rect x="325" y="79" width="12" height="17" fill="#ff4d4f" rx="1" />
-                      <line x1="368" y1="78" x2="368" y2="108" stroke="#2ecc71" stroke-width="1.5" /><rect x="362" y="83" width="12" height="16" fill="#2ecc71" rx="1" />
-                      <line x1="405" y1="68" x2="405" y2="98" stroke="#ff4d4f" stroke-width="1.5" /><rect x="399" y="73" width="12" height="17" fill="#ff4d4f" rx="1" />
-                      <line x1="442" y1="54" x2="442" y2="86" stroke="#ff4d4f" stroke-width="1.5" /><rect x="436" y="60" width="12" height="19" fill="#ff4d4f" rx="1" />
-                      <line x1="479" y1="58" x2="479" y2="90" stroke="#2ecc71" stroke-width="1.5" /><rect x="473" y="65" width="12" height="16" fill="#2ecc71" rx="1" />
-                      <line x1="516" y1="64" x2="516" y2="92" stroke="#2ecc71" stroke-width="1.5" /><rect x="510" y="70" width="12" height="14" fill="#2ecc71" rx="1" />
-                      <line x1="553" y1="50" x2="553" y2="82" stroke="#ff4d4f" stroke-width="1.5" /><rect x="547" y="56" width="12" height="19" fill="#ff4d4f" rx="1" />
-                      <line x1="590" y1="38" x2="590" y2="68" stroke="#ff4d4f" stroke-width="1.5" /><rect x="584" y="44" width="12" height="17" fill="#ff4d4f" rx="1" />
-                      <line x1="627" y1="30" x2="627" y2="60" stroke="#ff4d4f" stroke-width="1.5" /><rect x="621" y="36" width="12" height="18" fill="#ff4d4f" rx="1" />
-                      <line x1="664" y1="24" x2="664" y2="52" stroke="#ff4d4f" stroke-width="1.5" /><rect x="658" y="30" width="12" height="15" fill="#ff4d4f" rx="1" />
-                    </g>
-                    <polyline fill="none" stroke="#f59e0b" stroke-width="1.6" points="35,126 109,115 183,108 257,112 331,88 405,82 479,72 553,64 627,44 664,37" />
-                    <polyline fill="none" stroke="#3b82f6" stroke-width="1.5" points="35,132 109,124 183,117 257,118 331,100 405,92 479,83 553,75 627,59 664,50" />
-                    <polyline fill="none" stroke="#a855f7" stroke-width="1.4" points="35,139 109,134 183,128 257,125 331,114 405,105 479,97 553,89 627,76 664,68" />
-                    <line x1="0" y1="34" x2="700" y2="34" stroke="#ff4d4f" stroke-dasharray="4 3" stroke-width="1" />
-                    <rect x="702" y="25" width="56" height="18" rx="4" fill="#ff4d4f" />
-                    <text x="730" y="38" fill="#fff" font-size="10.5" font-family="monospace" text-anchor="middle">1550.6</text>
-                    <g opacity="0.72">
-                      <rect x="29" y="190" width="12" height="22" fill="#2ecc71" />
-                      <rect x="66" y="194" width="12" height="18" fill="#ff4d4f" />
-                      <rect x="103" y="186" width="12" height="26" fill="#ff4d4f" />
-                      <rect x="140" y="182" width="12" height="30" fill="#ff4d4f" />
-                      <rect x="177" y="196" width="12" height="16" fill="#2ecc71" />
-                      <rect x="214" y="192" width="12" height="20" fill="#2ecc71" />
-                      <rect x="251" y="188" width="12" height="24" fill="#ff4d4f" />
-                      <rect x="288" y="180" width="12" height="32" fill="#ff4d4f" />
-                      <rect x="325" y="185" width="12" height="27" fill="#ff4d4f" />
-                      <rect x="362" y="194" width="12" height="18" fill="#2ecc71" />
-                      <rect x="399" y="184" width="12" height="28" fill="#ff4d4f" />
-                      <rect x="436" y="176" width="12" height="36" fill="#ff4d4f" />
-                      <rect x="473" y="192" width="12" height="20" fill="#2ecc71" />
-                      <rect x="510" y="196" width="12" height="16" fill="#2ecc71" />
-                      <rect x="547" y="182" width="12" height="30" fill="#ff4d4f" />
-                      <rect x="584" y="178" width="12" height="34" fill="#ff4d4f" />
-                      <rect x="621" y="174" width="12" height="38" fill="#ff4d4f" />
-                      <rect x="658" y="180" width="12" height="32" fill="#ff4d4f" />
-                    </g>
-                  </svg>
-                </div>
-              </div>
-
-              <!-- View 2: Log-Regression Channel Preview -->
-              <div class="mock-main" id="viewChannel" style="display: none">
-                <div class="mock-quote-row">
-                  <div>
-                    <span style="font-weight: 700; font-size: 16px">中证红利全收益 · H00922</span>
-                    <span style="color: var(--accent); font-size: 11.5px; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft)">全收益 · 交易日历已复核</span>
-                  </div>
-                  <div class="tabular" style="font-size: 12px; color: var(--text-2)">
-                    拟合年化 <strong style="color: var(--rise)">+11.42%</strong> · 通道位置 <strong>48.6%</strong> · 2,659 交易日
-                  </div>
-                </div>
-                <div class="mock-chart-box">
-                  <svg viewBox="0 0 760 215" width="100%" style="display: block">
-                    <polygon points="20,132 720,24 720,104 20,206" fill="rgba(10,132,255,0.12)" />
-                    <line x1="20" y1="132" x2="720" y2="24" stroke="#ff4d4f" stroke-dasharray="5 4" stroke-width="1.3" />
-                    <line x1="20" y1="169" x2="720" y2="64" stroke="#0a84ff" stroke-width="1.8" />
-                    <line x1="20" y1="206" x2="720" y2="104" stroke="#2ecc71" stroke-dasharray="5 4" stroke-width="1.3" />
-                    <polyline
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      points="20,178 75,162 135,144 195,182 260,152 325,134 395,126 460,102 525,112 590,82 655,74 720,66"
-                    />
-                    <text x="646" y="22" fill="#ff4d4f" font-size="11">+1.5σ 上轨</text>
-                    <text x="646" y="60" fill="#0a84ff" font-size="11">对数中轨</text>
-                    <text x="646" y="118" fill="#2ecc71" font-size="11">-1.5σ 下轨</text>
-                  </svg>
-                </div>
+            <div style="background: var(--bg-elevated); padding: 0">
+              <img
+                id="showcaseImg"
+                src="./screenshots/02-watchlist-kline.png"
+                alt="FinDock v1.4.0 实机界面截图"
+                style="display: block; width: 100%; height: auto"
+              />
+              <div
+                id="showcaseCaption"
+                style="
+                  padding: 10px 16px;
+                  font-size: 12.5px;
+                  color: var(--text-2);
+                  border-top: 1px solid var(--border);
+                  text-align: center;
+                "
+              >
+                自选股 · 14 周期专业 K 线、独立均线复权条与紧凑 3×3 动态着色盘口头部
               </div>
             </div>
           </div>
@@ -910,56 +850,80 @@
       <section class="block" id="features">
         <div class="container">
           <div class="section-head">
-            <h2>九大核心模块，一站纵览全球股指与理性长周期分析</h2>
+            <h2>十一大核心模块，打造从全市场发现到深度看盘的完整闭环</h2>
             <p>告别弹窗广告、推销消息与卡顿控件，保留数据真实性与原生桌面级交互体验。</p>
           </div>
 
           <div class="bento-grid">
             <article class="bento-card">
-              <div class="bento-icon">🌐</div>
-              <h3>37 个全球股指与美/港股检索</h3>
+              <div class="bento-icon">⚡</div>
+              <h3>SSE 实时推送 &amp; 分层防风控刷新</h3>
               <p>
-                涵盖道琼斯、标普500、纳指100、恒生、恒生科技、日经225、富时100、德国DAX30等 27 个国际股指与 10 个 A 股指数，并支持美股/港股/中概股活跃榜与全市场搜索加自选。
+                当前焦点个股/指数/悬浮窗直连 SSE 实时增量推送行情与分时曲线（断线自动退避降级、最小化/休眠挂起释放资源）；自选列表 3~15 秒合并批量刷新，宏观大盘安全周期更新。
               </p>
             </article>
 
             <article class="bento-card">
               <div class="bento-icon">K</div>
-              <h3>多周期专业 K 线与分时图</h3>
+              <h3>14 周期 K 线 &amp; 紧凑 3×3 盘口</h3>
               <p>
-                完整覆盖分时、五日、日K、周K、月K 与 5/15/30/60 分钟 K 线；支持前/不/后复权、动态 MA5/10/20/60 均线读数、分时渐变填充与左右双轴、防遮挡浮窗及全序列 VOL/MACD/KDJ/RSI/BOLL。
+                完整覆盖分时、五日、日/周/月/季/半年/年K 与 1/5/15/30/60/120 分钟 K 线；独立均线与复权条绝不遮挡蜡烛，3×3 盘口按昨收动态红绿着色、负市盈率自动标注「亏损」。
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-icon">≈</div>
+              <h3>分时逐笔成交 &amp; 主力资金流向</h3>
+              <p>
+                内置逐笔成交明细（时间/价格/手数/金额/主买主卖，≥50万大单与≥100万超大单高亮过滤）与盘中分钟级主力/超大单/大单累计净流入走势图及近 5 日流向表。
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-icon">⛃</div>
+              <h3>多因子综合选股工作台</h3>
+              <p>
+                内置主力抢筹、放量强势、高股息红利、高成长白马、低估蓝筹等 8 套客观策略预设，支持板块、指数成分、行业概念、PE/PB/股息率/ROE/增速/市值与主力资金自由组合实时筛选。
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-icon">▤</div>
+              <h3>7 大股票每日数据中心</h3>
+              <p>
+                一站聚合每日股票行情榜、个股主力资金流、涨停复盘池（连板/首封/封板资金/炸板）、龙虎榜明细、大宗交易、分红配送与每日 ETF 排行，任意行点击即刻悬浮看盘。
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-icon">🌐</div>
+              <h3>37 个全球股指与全市场检索</h3>
+              <p>
+                涵盖美洲、亚太港台、欧洲 27 个国际股指与 10 个 A 股指数，支持美股、美股粉单 OTC（如 LKNCY）、港股、日韩台德英股、黄金外汇期货及行业板块成分股分页钻取。
               </p>
             </article>
 
             <article class="bento-card">
               <div class="bento-icon">σ</div>
-              <h3>指数对数回归通道 (±1.5σ)</h3>
+              <h3>指数与个股对数回归通道 (±1.5σ)</h3>
               <p>
-                内置中证红利全收益 H00922 与官方核验目录（覆盖 A 股红利宽基及标普500/纳指100/恒生/恒生科技/日经225/德国DAX30），精准区分实际区间涨幅与复利年化/月化/周化。
+                内置中证红利全收益 H00922 与全球核验基准（标普500/纳指100/恒生/恒生科技/日经225/德国DAX30），支持个股前复权与场外基金净值严格隔离的局部通道阶段观察。
               </p>
             </article>
 
             <article class="bento-card">
-              <div class="bento-icon">◈</div>
-              <h3>全球个股局部通道与阶段观察</h3>
+              <div class="bento-icon">◫</div>
+              <h3>macOS Quick Look 悬浮窗 &amp; 热更新</h3>
               <p>
-                支持沪深京 A 股、美股、港股、ETF/LOF（前复权收盘）与场外公募基金（单位净值严格隔离），支持 60日 / 120日 / 图上选起点 / 起止日期局部通道与双侧结构状态机。
+                在板块成分股、综合选股或每日数据中点击任意个股，原地弹出毛玻璃悬浮窗满宽看盘（支持 ‹ 1 / N › 连看与 Esc 关闭）；内置双模式 SHA-256 校验版本热更新与自动回退。
               </p>
             </article>
 
             <article class="bento-card">
               <div class="bento-icon">¥</div>
-              <h3>持仓隐私统计与独立基金页</h3>
+              <h3>持仓隐私保护与原子持久化</h3>
               <p>
-                支持份额、金额、当日涨跌额、顶部合计四项独立掩码隐私开关与多币种原币展示；点击场外基金直达独立详情页，严格分离「盘中估算」与「官方确认净值」。
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <div class="bento-icon">⇄</div>
-              <h3>多源容错与原子持久化</h3>
-              <p>
-                多源行情自动回退，空响应绝不覆盖本地有效缓存；用户自选、持仓与配置均以临时文件原子写入保存，支持 SHA-256 校验备份导入导出及脱敏诊断日志。
+                100% 纯本地只读，不连券商、不传云端；支持份额/金额/盈亏/合计四项独立隐私掩码、场外基金估算与确认净值分离、SHA-256 校验备份导入导出及脱敏诊断日志。
               </p>
             </article>
           </div>
@@ -1138,19 +1102,18 @@
       });
 
       const previewTabs = document.querySelectorAll('.preview-tab');
-      const viewKline = document.getElementById('viewKline');
-      const viewChannel = document.getElementById('viewChannel');
-      const navKline = document.getElementById('navKline');
-      const navChannel = document.getElementById('navChannel');
+      const showcaseImg = document.getElementById('showcaseImg');
+      const showcaseCaption = document.getElementById('showcaseCaption');
       previewTabs.forEach((btn) => {
         btn.addEventListener('click', () => {
           previewTabs.forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
-          const mode = btn.dataset.view;
-          viewKline.style.display = mode === 'kline' ? 'flex' : 'none';
-          viewChannel.style.display = mode === 'channel' ? 'flex' : 'none';
-          navKline.classList.toggle('active', mode === 'kline');
-          navChannel.classList.toggle('active', mode === 'channel');
+          if (showcaseImg && btn.dataset.img) {
+            showcaseImg.src = btn.dataset.img;
+          }
+          if (showcaseCaption && btn.dataset.caption) {
+            showcaseCaption.textContent = btn.dataset.caption;
+          }
         });
       });
 

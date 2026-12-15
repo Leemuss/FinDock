@@ -4,9 +4,9 @@
 
 # FinDock（财坞）
 
-**克制、顺滑的跨平台全球股市、国际股指与基金只读行情工作台 · 专业多周期 K 线 & 对数回归通道 (±1.5σ)**
+**克制、顺滑的跨平台全球股市、A 股与基金只读行情工作台 · SSE 实时推送 · 14 周期专业 K 线 · 逐笔主力资金流 · 多因子综合选股 · ±1.5σ 对数回归通道**
 
-*Open-source, read-only macOS & Windows global stock, world index, A-share & mutual fund desktop workbench with high-DPI multi-period K-line charts & log-regression channel analysis.*
+*Open-source, read-only macOS & Windows global stock, world index, A-share & mutual fund desktop workbench featuring SSE real-time streaming, 14-period K-line charts, intraday tape & main-force capital flow, multi-factor stock screener, 7-tab daily market data center & ±1.5σ log-regression channels.*
 
 <p>
   <a href="https://leemuss.github.io/FinDock/">
@@ -29,16 +29,67 @@
 <p>
   <a href="https://leemuss.github.io/FinDock/">🌐 官方宣传主页</a>
   &nbsp;·&nbsp;
+  <a href="#-实机界面一览">🖼️ 实机截图</a>
+  &nbsp;·&nbsp;
   <a href="https://github.com/Leemuss/FinDock/releases/latest">📦 下载最新版本</a>
   &nbsp;·&nbsp;
   <a href="#-专业多周期-k-线与交互图表">📈 专业图表</a>
   &nbsp;·&nbsp;
-  <a href="#-完整-9-大核心模块">🧩 九大模块</a>
+  <a href="#-完整-11-大核心模块">🧩 十一大模块</a>
   &nbsp;·&nbsp;
   <a href="#-english-overview">🇺🇸 English</a>
 </p>
 
+<br />
+
+<img src="./docs/screenshots/02-watchlist-kline.png" alt="FinDock 自选股 · 14 周期专业 K 线与紧凑 3×3 盘口头部" width="100%" />
+
 </div>
+
+---
+
+## 🖼️ 实机界面一览
+
+FinDock 原生适配 **Apple HIG 独立明暗双主题**（浅色 / 深色 / 跟随系统），以下均为 `v1.4.0` 实机运行截图：
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/01-market-overview.png" alt="市场概览与全球股指" width="100%" />
+      <br />
+      <sub><b>市场概览</b> · A 股 10 大指数、27 个全球股指速览、全市场广度与行业主力资金流</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/03-intraday-orderflow.png" alt="盘中主力资金流与逐笔成交" width="100%" />
+      <br />
+      <sub><b>分时逐笔 &amp; 主力资金流</b> · 手数/金额大单高亮 + 分钟级超大单/大单资金流向曲线</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/04-stock-screener.png" alt="多因子综合选股工作台" width="100%" />
+      <br />
+      <sub><b>综合选股工作台</b> · 8 套客观因子策略预设 + 多维行情/估值/盈利/资金自由筛选</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/05-daily-data.png" alt="股票每日数据中心" width="100%" />
+      <br />
+      <sub><b>股票每日数据中心</b> · 每日股票、主力资金流、涨停复盘、龙虎榜、大宗、分红与 ETF</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/06-index-channel-dark.png" alt="深色模式 · H00922 指数对数回归通道" width="100%" />
+      <br />
+      <sub><b>深色模式 · 指数分析</b> · 中证红利全收益 H00922 与全球基准 ±1.5σ 对数回归通道</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./docs/screenshots/07-quicklook-dark.png" alt="深色模式 · macOS Quick Look 悬浮看盘窗" width="100%" />
+      <br />
+      <sub><b>深色模式 · Quick Look 悬浮窗</b> · 不打断榜单分页上下文，支持 ‹ 1 / 25 › 连看与 Esc 关闭</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -51,10 +102,11 @@
 | 维度 | 传统行情软件 / 网页看盘 | **FinDock（财坞）** |
 | :--- | :--- | :--- |
 | **全球覆盖** | 多数桌面工具仅限单一市场 | **全球 37 大股指 + 全市场检索**：美股/美股粉单 OTC/港股/日韩台德英股/A股/基金/黄金外汇期货，行业板块支持点击钻取分页成分股与主力资金分类排序 |
-| **实时行情推送** | 全量秒级轮询易被风控限流、后台耗资源 | **L1 SSE 长连接 + L2/L3 分层防风控刷新**：当前查看个股/指数/悬浮窗直连 SSE 实时推送行情与分时增量（支持断线退避、自动降级与最小化/休眠挂起），列表页按 3~15 秒合并批量刷新，宏观大盘按 15~30 秒安全更新 |
+| **选股与每日数据** | 需切换多个网页或昂贵终端 | **多因子综合选股 + 7 大每日数据中心**：8 套客观预设 + 自由组合选股；一站聚合每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF |
+| **实时推送与盘口** | 全量秒级轮询易被风控、缺逐笔资金 | **L1 SSE 实时直连 + 逐笔/主力资金流**：单焦点 SSE 实时增量推送（断线退避 + 休眠挂起）与 L2/L3 分层刷新；内置分时逐笔手数/金额大单高亮及分钟级超大单/大单资金流向图 |
 | **热更新体验** | 每次小改动都要重装安装包 | **双模式版本热更新**：轻量级 SHA-256 校验热补丁秒级免重装生效（加载失败自动回退），内核升级自动带进度条下载安装包 |
-| **桌面体验** | 界面臃肿、弹窗多、macOS 适配差 | **原生级跨平台设计语言**：macOS 毛玻璃交通灯侧栏 + Windows 融合无边框顶栏 + 独立明暗语义双主题 + 涨跌胶囊与日内区间条 |
-| **K 线看盘** | 指标杂乱或网页缩放卡顿 | **高分 Canvas 图表引擎**：分时/五日双轴、动态 MA5/10/20/60、防遮挡浮窗、全序列 VOL/MACD/KDJ/RSI/BOLL |
+| **桌面体验** | 界面臃肿、弹窗多、macOS 适配差 | **原生级跨平台设计语言**：macOS 毛玻璃交通灯侧栏 + Windows 融合无边框顶栏 + Quick Look 悬浮看盘窗 + 独立明暗双主题 + 严格表格列对齐 |
+| **K 线看盘** | 周期少、指标遮挡或缩放卡顿 | **14 周期高分 Canvas 图表引擎**：分时/五日/日/周/月/季/半年/年及 1~120 分钟 K 线、独立均线与复权条、3×3 动态着色盘口、防遮挡浮窗与全序列 VOL/MACD/KDJ/RSI/BOLL |
 | **长周期量化** | 少有全收益对数回归通道工具 | **内置中证红利全收益 H00922 与核验目录**：±1.5σ 对数回归通道、复利年化/月化/周化、个股局部通道与双侧阶段观察 |
 | **隐私与安全** | 强制注册、持仓上传云端 | **100% 本地只读**：不连券商、不传云端、支持份额/金额/盈亏/合计分别掩码、脱敏日志、原子 JSON 落盘 |
 | **开放透明** | 闭源收费插件 | **MIT 开源免费**：Electron + React + TypeScript 构建，数据完全掌握在用户本机 |
@@ -149,12 +201,14 @@ npm run package:mac  # 打包 macOS Apple Silicon + Intel DMG / ZIP
 - **Global Markets & 37 World Indices**: Americas (DJIA, S&P 500, NASDAQ, NDX100, TSX, BVSP, MXX), APAC & HK/TW (HSI, HSTECH, N225, KOSPI, TWII, SENSEX, STI, AS51, VNINDEX, JKSE), Europe (FTSE 100, DAX 30, CAC 40, Euro Stoxx 50, SMI, AEX, IBEX 35, FTSE MIB, RTS), China A-shares, plus US/HK/China ADR leaderboards and global ticker search.
 
 - **Native-Inspired Financial UI**: macOS `hiddenInset` + `vibrancy`, frameless Windows chrome with Win32 dialog freeze guards, independent Light/Dark/System palettes, directional trend pills, intraday range indicators, and strict `tabular-nums` alignment.
-- **High-DPI Multi-Period Market Chart**: Intraday, 5-day, daily/weekly/monthly, and minute candlestick Canvas charts with dynamic MA5/10/20/60 & BOLL overlays, anti-occlusion floating tooltips, and full-series `VOL / MACD / KDJ / RSI`.
-- **Quantitative Log-Regression Channels**: Calendar-day natural-log regression (`±1.5σ`) for CSI Dividend Total Return (`H00922`), verified index catalog, A-shares/ETFs, and OTC mutual funds with local trend channels & causal stage observations.
-- **Sector Constituents Drill-Down & Hot Updates**: Click any industry sector to browse paginated constituent stocks (`15/20/30` per page) sorted by change%, main-force net inflow/outflow, turnover, or market cap; built-in dual-mode SHA-256 verified hot-update patches & platform installer downloader.
+- **High-DPI 14-Period Market Chart & Intraday Order Flow**: Intraday, 5-day, daily/weekly/monthly/quarterly/semi-annual/annual and `1/5/15/30/60/120m` candlestick Canvas charts with dedicated hover-synced MA5/10/20/60 & adjust bar, compact 3×3 previous-close colored quote header, tick-by-tick deal tape (large-order highlights), minute-level main-force/super-large/large capital flow curves, and full-series `VOL / MACD / KDJ / RSI / BOLL`.
+- **SSE Real-Time Focus Streaming & Tiered Anti-Rate-Limit Refresh**: Sub-second L1 single-focus SSE streaming for quotes & intraday curves with exponential backoff, fallback polling, and minimize/sleep suspension, paired with visibility-aware L2/L3 batched refresh.
+- **Multi-Factor Stock Screener & 7-Tab Daily Data Center**: 8 built-in objective presets + custom server-side screener across boards, indices, industries, concepts, valuation, ROE, dividend yield & capital flow, plus daily stocks, capital-flow rankings, limit-up pool, dragon-tiger list (龙虎榜), block trades, dividends & daily ETFs.
+- **Quantitative Log-Regression Channels**: Calendar-day natural-log regression (`±1.5σ`) for CSI Dividend Total Return (`H00922`), verified global benchmark catalog, A-shares/US/HK/ETFs, and OTC mutual funds with local trend channels & causal stage observations.
+- **macOS Quick Look Inspector, Sector Drill-Down & Dual-Mode Hot Updates**: Click any stock in screener, daily data, or sector constituents to inspect in a frosted Quick Look sheet (`‹ 1 / N ›` stepper & `Esc` close) without losing pagination/scroll context; SHA-256 verified hot patches & installer downloader built in.
 - **Privacy First & Zero Cloud**: 100% local atomic JSON storage, granular holding privacy masks, SHA-256 verified backups, and zero telemetry.
 
-> **Search Keywords / 标签**：`FinDock` `财坞` `开源看盘软件` `macOS股票软件` `Windows行情客户端` `A股看盘` `美股行情` `港股行情` `美股粉单` `全球股指` `行业板块资金流` `多周期K线图` `中证红利全收益` `对数回归通道` `公募基金净值` `桌面热更新` `Electron Finance` `Open-Source Stock Workbench`
+> **Search Keywords / 标签**：`FinDock` `财坞` `开源看盘软件` `macOS股票软件` `Windows行情客户端` `A股看盘` `美股行情` `港股行情` `美股粉单` `全球股指` `SSE实时行情` `14周期K线图` `分时逐笔成交` `主力资金流向` `综合选股` `涨停复盘` `龙虎榜` `大宗交易` `每日ETF` `中证红利全收益` `对数回归通道` `公募基金净值` `桌面热更新` `Electron Finance` `Stock Screener` `Open-Source Stock Workbench`
 
 ---
 

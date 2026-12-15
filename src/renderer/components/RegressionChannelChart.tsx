@@ -372,16 +372,27 @@ export const RegressionChannelChart: React.FC<RegressionChannelChartProps> = ({
 
     ctx.restore();
 
-    // Bottom X-axis dates
+    // Bottom X-axis dates (collision-free against right-aligned end date)
     ctx.fillStyle = cAxis;
     ctx.font = fontMono;
+    const endDateStr = pts[vEnd - 1].date;
+    const endDateW = ctx.measureText(endDateStr).width;
     const step = Math.max(1, Math.floor(vCount / 5));
+    let lastRight = -Infinity;
     for (let i = vStart; i < vEnd; i += step) {
+      const label = pts[i].date;
+      const w = ctx.measureText(label).width;
+      const x = idxToX(i);
+      const left = i === vStart ? x : x - w / 2;
+      const right = i === vStart ? x + w : x + w / 2;
+      if (left < lastRight + 16) continue;
+      if (right > padLeft + plotW - endDateW - 16) continue;
       ctx.textAlign = i === vStart ? 'left' : 'center';
-      ctx.fillText(pts[i].date, idxToX(i), size.height - 8);
+      ctx.fillText(label, x, size.height - 8);
+      lastRight = right;
     }
     ctx.textAlign = 'right';
-    ctx.fillText(pts[vEnd - 1].date, padLeft + plotW, size.height - 8);
+    ctx.fillText(endDateStr, padLeft + plotW, size.height - 8);
 
     // Crosshair
     if (hoverIdx !== null && hoverIdx >= vStart && hoverIdx < vEnd) {

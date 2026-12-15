@@ -4,7 +4,7 @@
   "minCoreVersion": "1.4.0",
   "author": "Leemuss",
   "license": "MIT",
-  "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only global stock, world index, A-share & mutual fund desktop workstation with multi-period K-line charts and log-regression channel analysis",
+  "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only global stock, world index, A-share & mutual fund desktop workstation with SSE realtime quotes, 14-period K-line charts, intraday order-flow, multi-factor screener, daily data center and log-regression channels",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "concurrently -k \"npm run dev:renderer\" \"npm run dev:main\"",

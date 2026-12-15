@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+def finDockVersionCode = (System.getenv("FINDOCK_VERSION_CODE") ?: "10500").toInteger()
+def finDockVersionName = System.getenv("FINDOCK_VERSION_NAME") ?: "1.5.0"
+
 android {
     namespace "com.findock.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +10,8 @@ android {
         applicationId "com.findock.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (System.getenv("FINDOCK_VERSION_CODE") ?: "10500").toInteger()
-        versionName (System.getenv("FINDOCK_VERSION_NAME") ?: "1.5.0")
+        versionCode finDockVersionCode
+        versionName finDockVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -20,7 +23,7 @@ android {
         release {
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (ksPath) {
-                storeFile file(ksPath)
+                storeFile new File(ksPath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")

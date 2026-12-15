@@ -99,6 +99,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Setup Android SDK (API 34)
+        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses & ensure API 34 tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
       - run: npm ci
       - run: npm run build:renderer
       - name: Sync Capacitor Android assets
@@ -135,7 +141,7 @@ jobs:
           export FINDOCK_VERSION_CODE="$VERSION_CODE"
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon --stacktrace
           cd ..
           mkdir -p release
           cp android/app/build/outputs/apk/release/app-release.apk "release/FinDock-${VERSION}-android.apk"

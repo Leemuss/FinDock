@@ -47,14 +47,19 @@ import { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
 import { StorageService } from './storageService';
 
-const KLINE_PERIOD_MAP: Record<Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>, number> = {
+export const KLINE_PERIOD_MAP: Record<Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>, number> = {
   day: 101,
   week: 102,
   month: 103,
+  quarter: 104,
+  halfYear: 105,
+  year: 106,
+  min1: 1,
   min5: 5,
   min15: 15,
   min30: 30,
   min60: 60,
+  min120: 120,
 };
 
 const ADJUST_MODE_MAP: Record<AdjustMode, number> = {

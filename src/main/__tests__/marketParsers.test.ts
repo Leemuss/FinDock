@@ -10,11 +10,18 @@ import {
   validateTotalReturnCalendar,
 } from '../indexAnalysisService';
 import {
+  KLINE_PERIOD_MAP,
   parseRssItems,
   parseTencentQuotes,
   parseTongHuaShunSectors,
   sortAndPaginateSectorStocks,
 } from '../marketDataService';
+import {
+  formatBeijingTimestamp,
+  formatPeRatio,
+  formatVolume,
+  priceVsPrevClass,
+} from '../../renderer/utils/format';
 import {
   isValidSecurityAsset,
   makeSecurityAssetKey,
@@ -325,5 +332,38 @@ describe('Market & Analysis Parsers', () => {
     expect(c).toBe(42);
     expect(calls).toBe(1);
     expect(sf.size).toBe(0);
+  });
+
+  it('maps all 12 K-line candle periods accurately and formats pro quote metrics', () => {
+    expect(KLINE_PERIOD_MAP).toEqual({
+      day: 101,
+      week: 102,
+      month: 103,
+      quarter: 104,
+      halfYear: 105,
+      year: 106,
+      min1: 1,
+      min5: 5,
+      min15: 15,
+      min30: 30,
+      min60: 60,
+      min120: 120,
+    });
+
+    expect(formatPeRatio(-12.34)).toBe('亏损');
+    expect(formatPeRatio(22.456)).toBe('22.46');
+    expect(formatPeRatio(null)).toBe('--');
+
+    expect(formatVolume(459300, '手')).toBe('45.93万手');
+    expect(formatVolume(125000000, '股')).toBe('1.25亿股');
+    expect(formatVolume(0, '手')).toBe('--');
+
+    // Open/high/low below previousClose must be colored fall (green), above rise (red)
+    expect(priceVsPrevClass(3.1, 3.3)).toBe('text-fall');
+    expect(priceVsPrevClass(3.13, 3.3)).toBe('text-fall');
+    expect(priceVsPrevClass(3.45, 3.3)).toBe('text-rise');
+    expect(priceVsPrevClass(3.3, 3.3)).toBe('text-flat');
+
+    expect(formatBeijingTimestamp('2026-12-15T06:16:00.000Z')).toBe('12-15 14:16:00');
   });
 });

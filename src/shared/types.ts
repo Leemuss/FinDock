@@ -22,10 +22,15 @@ export type ChartPeriodKey =
   | 'day'
   | 'week'
   | 'month'
+  | 'quarter'
+  | 'halfYear'
+  | 'year'
+  | 'min1'
   | 'min5'
   | 'min15'
   | 'min30'
-  | 'min60';
+  | 'min60'
+  | 'min120';
 
 export type AdjustMode = 'qfq' | 'none' | 'hfq';
 export type SubIndicatorKey = 'vol' | 'macd' | 'kdj' | 'rsi';

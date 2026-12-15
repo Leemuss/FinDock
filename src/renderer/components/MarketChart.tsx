@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Calendar, Check, ChevronDown, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   AdjustMode,
   Candle,
@@ -28,17 +28,33 @@ export interface MarketChartProps {
   resolvedTheme: 'light' | 'dark';
 }
 
-const PERIOD_TABS: ReadonlyArray<{ key: ChartPeriodKey; label: string }> = [
+const PRIMARY_PERIOD_TABS: ReadonlyArray<{ key: ChartPeriodKey; label: string }> = [
   { key: 'intraday', label: '分时' },
   { key: 'fiveDay', label: '五日' },
   { key: 'day', label: '日K' },
   { key: 'week', label: '周K' },
   { key: 'month', label: '月K' },
+  { key: 'quarter', label: '季K' },
+  { key: 'year', label: '年K' },
+];
+
+const MINUTE_PERIOD_OPTIONS: ReadonlyArray<{ key: ChartPeriodKey; label: string }> = [
+  { key: 'min1', label: '1分' },
   { key: 'min5', label: '5分' },
   { key: 'min15', label: '15分' },
   { key: 'min30', label: '30分' },
   { key: 'min60', label: '60分' },
+  { key: 'min120', label: '120分' },
 ];
+
+const EXTRA_PERIOD_OPTIONS: ReadonlyArray<{ key: ChartPeriodKey; label: string }> = [
+  { key: 'halfYear', label: '半年K' },
+];
+
+const DROPDOWN_PERIOD_MAP = new Map<ChartPeriodKey, string>([
+  ...MINUTE_PERIOD_OPTIONS.map((o) => [o.key, o.label] as [ChartPeriodKey, string]),
+  ...EXTRA_PERIOD_OPTIONS.map((o) => [o.key, o.label] as [ChartPeriodKey, string]),
+]);
 
 const SUB_TABS: ReadonlyArray<{ key: SubIndicatorKey; label: string }> = [
   { key: 'vol', label: '成交量' },
@@ -101,11 +117,30 @@ export const MarketChart: React.FC<MarketChartProps> = ({
   const [locateOpen, setLocateOpen] = useState(false);
   const [locateInput, setLocateInput] = useState('');
   const [locateHint, setLocateHint] = useState('');
+  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
+  const [adjustMenuOpen, setAdjustMenuOpen] = useState(false);
+  const periodMenuRef = useRef<HTMLDivElement | null>(null);
+  const adjustMenuRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ active: boolean; startX: number; origStart: number }>({
     active: false,
     startX: 0,
     origStart: 0,
   });
+
+  useEffect(() => {
+    if (!periodMenuOpen && !adjustMenuOpen) return;
+    const onPointerDownOutside = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (periodMenuRef.current && target && !periodMenuRef.current.contains(target)) {
+        setPeriodMenuOpen(false);
+      }
+      if (adjustMenuRef.current && target && !adjustMenuRef.current.contains(target)) {
+        setAdjustMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDownOutside);
+    return () => window.removeEventListener('mousedown', onPointerDownOutside);
+  }, [periodMenuOpen, adjustMenuOpen]);
 
   useEffect(() => {
     setHoverIdx(null);
@@ -204,7 +239,7 @@ export const MarketChart: React.FC<MarketChartProps> = ({
 
   const padLeft = isTimeShare ? 64 : 14;
   const padRight = 68;
-  const padTop = 30;
+  const padTop = 14;
   const padBottom = 24;
   const plotWidth = Math.max(80, size.width - padLeft - padRight);
   const totalPlotH = Math.max(160, size.height - padTop - padBottom);
@@ -399,22 +434,6 @@ export const MarketChart: React.FC<MarketChartProps> = ({
       ctx.restore();
 
       const curPt = pts[activeIdx];
-      const curChgPct = basis > 0 ? ((curPt.price - basis) / basis) * 100 : 0;
-      ctx.font = fontUi;
-      ctx.textAlign = 'left';
-      let lx = padLeft;
-      const drawLegend = (text: string, color: string) => {
-        ctx.fillStyle = color;
-        ctx.fillText(text, lx, 18);
-        lx += ctx.measureText(text).width + 14;
-      };
-      drawLegend(`价格 ${curPt.price.toFixed(2)}`, curPt.price >= basis ? cRise : cFall);
-      drawLegend(
-        `涨跌 ${curChgPct >= 0 ? '+' : ''}${curChgPct.toFixed(2)}%`,
-        curPt.price >= basis ? cRise : cFall,
-      );
-      drawLegend(`均价 ${(curPt.averagePrice || curPt.price).toFixed(2)}`, cVwap);
-      drawLegend(`昨收 ${basis.toFixed(2)}`, cAxis);
 
       ctx.strokeStyle = cGrid;
       ctx.beginPath();
@@ -440,17 +459,25 @@ export const MarketChart: React.FC<MarketChartProps> = ({
 
       ctx.fillStyle = cAxis;
       ctx.font = fontMono;
-      const tickStep = Math.max(1, Math.floor(visibleCount / 5));
-      for (let i = visibleStart; i < visibleEnd; i += tickStep) {
-        const label = period === 'fiveDay' ? pts[i].time.slice(5, 10) : pts[i].time.slice(11, 16);
-        const x = indexToX(i);
-        ctx.textAlign = i === visibleStart ? 'left' : 'center';
-        ctx.fillText(label, x, size.height - 7);
-      }
       const endLabel =
         period === 'fiveDay'
           ? pts[visibleEnd - 1].time.slice(5, 10)
           : pts[visibleEnd - 1].time.slice(11, 16);
+      const endLabelW = ctx.measureText(endLabel).width;
+      const tickStep = Math.max(1, Math.floor(visibleCount / 5));
+      let lastDrawnRight = -Infinity;
+      for (let i = visibleStart; i < visibleEnd; i += tickStep) {
+        const label = period === 'fiveDay' ? pts[i].time.slice(5, 10) : pts[i].time.slice(11, 16);
+        const w = ctx.measureText(label).width;
+        const x = indexToX(i);
+        const leftEdge = i === visibleStart ? x : x - w / 2;
+        const rightEdge = i === visibleStart ? x + w : x + w / 2;
+        if (leftEdge < lastDrawnRight + 14) continue;
+        if (rightEdge > padLeft + plotWidth - endLabelW - 14) continue;
+        ctx.textAlign = i === visibleStart ? 'left' : 'center';
+        ctx.fillText(label, x, size.height - 7);
+        lastDrawnRight = rightEdge;
+      }
       ctx.textAlign = 'right';
       ctx.fillText(endLabel, padLeft + plotWidth, size.height - 7);
 
@@ -678,25 +705,6 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     ctx.textAlign = 'center';
     ctx.fillText(lastBar.close.toFixed(2), padLeft + plotWidth + padRight / 2, lastCloseY + 4);
 
-    const activeMa = prepared.ma[activeIdx];
-    ctx.font = fontMono;
-    ctx.textAlign = 'left';
-    let mx = padLeft;
-    const drawMaTag = (label: string, val: number | null, color: string) => {
-      const text = `${label}:${val !== null ? val.toFixed(2) : '--'}`;
-      ctx.fillStyle = color;
-      ctx.fillText(text, mx, 18);
-      mx += ctx.measureText(text).width + 12;
-    };
-    drawMaTag('MA5', activeMa.ma5, MA_COLORS.ma5);
-    drawMaTag('MA10', activeMa.ma10, MA_COLORS.ma10);
-    drawMaTag('MA20', activeMa.ma20, MA_COLORS.ma20);
-    drawMaTag('MA60', activeMa.ma60, MA_COLORS.ma60);
-    if (showBoll) {
-      const b = prepared.boll[activeIdx];
-      drawMaTag('BOLL', b.mid, '#eab308');
-    }
-
     ctx.strokeStyle = cGrid;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -871,18 +879,34 @@ export const MarketChart: React.FC<MarketChartProps> = ({
       );
     }
 
+    const formatCandleAxisLabel = (rawTime: string) => {
+      if (period === 'year') return rawTime.slice(0, 4);
+      if (period === 'month' || period === 'quarter' || period === 'halfYear') {
+        return rawTime.slice(0, 7);
+      }
+      return rawTime.length > 10 ? rawTime.slice(5) : rawTime;
+    };
+
     ctx.fillStyle = cAxis;
     ctx.font = fontMono;
+    const endLabel = formatCandleAxisLabel(data[visibleEnd - 1].time);
+    const endLabelW = ctx.measureText(endLabel).width;
     const xStep = Math.max(1, Math.floor(visibleCount / 5));
+    let lastDrawnRight = -Infinity;
     for (let i = visibleStart; i < visibleEnd; i += xStep) {
+      const label = formatCandleAxisLabel(data[i].time);
+      const w = ctx.measureText(label).width;
       const x = indexToX(i);
-      const label = data[i].time.length > 10 ? data[i].time.slice(5) : data[i].time;
+      const leftEdge = i === visibleStart ? x : x - w / 2;
+      const rightEdge = i === visibleStart ? x + w : x + w / 2;
+      if (leftEdge < lastDrawnRight + 14) continue;
+      if (rightEdge > padLeft + plotWidth - endLabelW - 14) continue;
       ctx.textAlign = i === visibleStart ? 'left' : 'center';
       ctx.fillText(label, x, size.height - 7);
+      lastDrawnRight = rightEdge;
     }
-    const endDate = data[visibleEnd - 1].time;
     ctx.textAlign = 'right';
-    ctx.fillText(endDate.length > 10 ? endDate.slice(5) : endDate, padLeft + plotWidth, size.height - 7);
+    ctx.fillText(endLabel, padLeft + plotWidth, size.height - 7);
 
     if (hoverIdx !== null && hoverIdx >= visibleStart && hoverIdx < visibleEnd) {
       const cx = Math.round(indexToX(hoverIdx)) + 0.5;
@@ -1072,52 +1096,113 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     };
   }, [hoverIdx, visibleStart, visibleEnd, visibleCount, isTimeShare, intraday, prepared.candles]);
 
+  const activeReadoutIdx =
+    hoverIdx !== null && hoverIdx >= visibleStart && hoverIdx < visibleEnd
+      ? hoverIdx
+      : Math.max(0, visibleEnd - 1);
+  const activeMaReadout =
+    !isTimeShare && prepared.ma.length > 0 ? prepared.ma[activeReadoutIdx] ?? null : null;
+  const activeBollReadout =
+    !isTimeShare && showBoll && prepared.boll.length > 0
+      ? prepared.boll[activeReadoutIdx] ?? null
+      : null;
+  const activeIntradayPt =
+    isTimeShare && intraday && intraday.points.length > 0
+      ? intraday.points[activeReadoutIdx] ?? null
+      : null;
+  const activeIntradayBasis =
+    intraday && intraday.previousClose > 0
+      ? intraday.previousClose
+      : (activeIntradayPt?.price ?? 0);
+  const activeIntradayPct =
+    activeIntradayPt && activeIntradayBasis > 0
+      ? ((activeIntradayPt.price - activeIntradayBasis) / activeIntradayBasis) * 100
+      : 0;
+  const activeDropdownLabel = DROPDOWN_PERIOD_MAP.get(period) ?? null;
+
   return (
     <div className="market-chart-shell">
       <div className="market-chart-topbar">
         <div className="market-chart-period-tabs" role="tablist" aria-label="图表周期">
-          {PERIOD_TABS.map((tab) => (
+          {PRIMARY_PERIOD_TABS.map((tab) => (
             <button
               key={tab.key}
               type="button"
               role="tab"
               aria-selected={period === tab.key}
               className={`market-chart-tab ${period === tab.key ? 'active' : ''}`}
-              onClick={() => onPeriodChange(tab.key)}
+              onClick={() => {
+                setPeriodMenuOpen(false);
+                onPeriodChange(tab.key);
+              }}
             >
               {tab.label}
             </button>
           ))}
-        </div>
 
-        <div className="market-chart-tools">
-          {!isTimeShare && (
-            <>
-              <div className="segmented" title={isIndex ? '指数不适用复权' : '复权方式'}>
-                {(['qfq', 'none', 'hfq'] as AdjustMode[]).map((mode) => (
+          {/* Collapsible Minute & Extended Periods Popover (1m / 5m / 15m / 30m / 60m / 120m / halfYear) */}
+          <div className="market-chart-dropdown-wrap" ref={periodMenuRef}>
+            <button
+              type="button"
+              className={`market-chart-tab market-chart-dropdown-btn ${activeDropdownLabel ? 'active' : ''}`}
+              aria-expanded={periodMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => {
+                setAdjustMenuOpen(false);
+                setPeriodMenuOpen((open) => !open);
+              }}
+            >
+              <span>{activeDropdownLabel ?? '分钟'}</span>
+              <ChevronDown
+                size={13}
+                style={{
+                  transform: periodMenuOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 140ms ease',
+                }}
+              />
+            </button>
+
+            {periodMenuOpen && (
+              <div className="market-chart-popover" role="menu" aria-label="分钟与更多K线周期">
+                {MINUTE_PERIOD_OPTIONS.map((opt) => (
                   <button
-                    key={mode}
+                    key={opt.key}
                     type="button"
-                    className={`segmented-btn ${adjust === mode ? 'active' : ''}`}
-                    disabled={isIndex}
-                    onClick={() => onAdjustChange(mode)}
+                    role="menuitemradio"
+                    aria-checked={period === opt.key}
+                    className={`market-chart-popover-item ${period === opt.key ? 'active' : ''}`}
+                    onClick={() => {
+                      onPeriodChange(opt.key);
+                      setPeriodMenuOpen(false);
+                    }}
                   >
-                    {ADJUST_LABELS[mode]}
+                    <span>{opt.label}</span>
+                    {period === opt.key && <Check size={12.5} />}
+                  </button>
+                ))}
+                <div className="market-chart-popover-divider" />
+                {EXTRA_PERIOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={period === opt.key}
+                    className={`market-chart-popover-item ${period === opt.key ? 'active' : ''}`}
+                    onClick={() => {
+                      onPeriodChange(opt.key);
+                      setPeriodMenuOpen(false);
+                    }}
+                  >
+                    <span>{opt.label}</span>
+                    {period === opt.key && <Check size={12.5} />}
                   </button>
                 ))}
               </div>
+            )}
+          </div>
+        </div>
 
-              <button
-                type="button"
-                className={`btn btn-sm ${showBoll ? 'btn-primary' : ''}`}
-                onClick={onToggleBoll}
-                title="在主图叠加布林带 BOLL(20,2)"
-              >
-                BOLL
-              </button>
-            </>
-          )}
-
+        <div className="market-chart-tools">
           <button
             type="button"
             className="icon-btn"
@@ -1148,6 +1233,113 @@ export const MarketChart: React.FC<MarketChartProps> = ({
             <Calendar size={14} />
           </button>
         </div>
+      </div>
+
+      {/* Dedicated Moving-Average / Intraday Legend & Adjust Strip (Zero Canvas Overlap) */}
+      <div className="market-chart-ma-bar">
+        {!isTimeShare ? (
+          <>
+            <div className="market-chart-ma-list tabular">
+              <span className="market-chart-ma-prefix">均线</span>
+              <span className="market-chart-ma-item" style={{ color: MA_COLORS.ma5 }}>
+                MA5: {activeMaReadout?.ma5 !== null && activeMaReadout?.ma5 !== undefined ? activeMaReadout.ma5.toFixed(2) : '--'}
+              </span>
+              <span className="market-chart-ma-item" style={{ color: MA_COLORS.ma10 }}>
+                MA10: {activeMaReadout?.ma10 !== null && activeMaReadout?.ma10 !== undefined ? activeMaReadout.ma10.toFixed(2) : '--'}
+              </span>
+              <span className="market-chart-ma-item" style={{ color: MA_COLORS.ma20 }}>
+                MA20: {activeMaReadout?.ma20 !== null && activeMaReadout?.ma20 !== undefined ? activeMaReadout.ma20.toFixed(2) : '--'}
+              </span>
+              <span className="market-chart-ma-item" style={{ color: MA_COLORS.ma60 }}>
+                MA60: {activeMaReadout?.ma60 !== null && activeMaReadout?.ma60 !== undefined ? activeMaReadout.ma60.toFixed(2) : '--'}
+              </span>
+              {showBoll && (
+                <span className="market-chart-ma-item" style={{ color: '#eab308' }}>
+                  BOLL: {activeBollReadout?.mid !== null && activeBollReadout?.mid !== undefined ? activeBollReadout.mid.toFixed(2) : '--'}
+                </span>
+              )}
+            </div>
+
+            <div className="market-chart-ma-actions">
+              <button
+                type="button"
+                className={`market-chart-mini-pill ${showBoll ? 'active' : ''}`}
+                onClick={onToggleBoll}
+                title="在主图叠加布林带 BOLL(20,2)"
+              >
+                BOLL
+              </button>
+
+              {isIndex ? (
+                <span className="text-muted" style={{ fontSize: 11.5 }} title="指数行情不涉及分红除权">
+                  指数不复权
+                </span>
+              ) : (
+                <div className="market-chart-dropdown-wrap" ref={adjustMenuRef}>
+                  <button
+                    type="button"
+                    className="market-chart-adjust-btn"
+                    aria-expanded={adjustMenuOpen}
+                    aria-haspopup="menu"
+                    onClick={() => {
+                      setPeriodMenuOpen(false);
+                      setAdjustMenuOpen((open) => !open);
+                    }}
+                    title="切换复权方式"
+                  >
+                    <span>{ADJUST_LABELS[adjust]}</span>
+                    <ChevronDown size={12.5} />
+                  </button>
+                  {adjustMenuOpen && (
+                    <div
+                      className="market-chart-popover market-chart-popover-right"
+                      role="menu"
+                      aria-label="复权方式"
+                    >
+                      {(['qfq', 'none', 'hfq'] as AdjustMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={adjust === mode}
+                          className={`market-chart-popover-item ${adjust === mode ? 'active' : ''}`}
+                          onClick={() => {
+                            onAdjustChange(mode);
+                            setAdjustMenuOpen(false);
+                          }}
+                        >
+                          <span>{ADJUST_LABELS[mode]}</span>
+                          {adjust === mode && <Check size={12.5} />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="market-chart-ma-list tabular">
+              <span className="market-chart-ma-prefix">{period === 'fiveDay' ? '五日' : '分时'}</span>
+              <span className={`market-chart-ma-item ${changeClass(activeIntradayPt ? activeIntradayPt.price - activeIntradayBasis : 0)}`}>
+                最新: {activeIntradayPt ? activeIntradayPt.price.toFixed(2) : '--'}
+              </span>
+              <span className={`market-chart-ma-item ${changeClass(activeIntradayPct)}`}>
+                涨跌: {activeIntradayPt ? `${activeIntradayPct >= 0 ? '+' : ''}${activeIntradayPct.toFixed(2)}%` : '--'}
+              </span>
+              <span className="market-chart-ma-item" style={{ color: '#f59e0b' }}>
+                均价: {activeIntradayPt ? (activeIntradayPt.averagePrice || activeIntradayPt.price).toFixed(2) : '--'}
+              </span>
+              <span className="market-chart-ma-item text-muted">
+                昨收: {activeIntradayBasis > 0 ? activeIntradayBasis.toFixed(2) : '--'}
+              </span>
+            </div>
+            <span className="text-muted" style={{ fontSize: 11.5 }}>
+              {activeIntradayPt ? activeIntradayPt.time : '昨收基准对称刻度'}
+            </span>
+          </>
+        )}
       </div>
 
       {locateOpen && (

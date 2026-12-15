@@ -15,12 +15,11 @@ import {
 import { ALL_WORLD_INDEX_CATALOG, MAJOR_INDEX_SECIDS } from '../../shared/domain/assetIdentifier';
 import {
   changeClass,
-  formatAmount,
   formatPrice,
   formatSigned,
-  formatVolume,
 } from '../utils/format';
 import { MarketChart } from './MarketChart';
+import { IndexQuoteMetricsStrip, QuoteStatusLine } from './QuoteMetricsStrip';
 import { DayRangeBar, TrendPill } from './QuoteVisuals';
 
 interface IndexQuotesViewProps {
@@ -257,13 +256,21 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
                 </span>
               )}
             </div>
-            <div className="quote-hero" style={{ marginTop: 8, alignItems: 'center' }}>
-              <span className="quote-price-lg tabular">{formatPrice(selected.price)}</span>
-              <TrendPill value={selected.changePercent} size="md" />
-              <span className={`tabular ${changeClass(selected.change)}`} style={{ fontSize: 13.5, fontWeight: 600 }}>
-                {formatSigned(selected.change)} 今日
+            <div className="quote-hero" style={{ marginTop: 8, alignItems: 'baseline' }}>
+              <span className={`quote-price-lg tabular ${changeClass(selected.change)}`}>
+                {formatPrice(selected.price)}
+                <span style={{ fontSize: 13.5, fontWeight: 550, marginLeft: 3 }}>点</span>
               </span>
+              <span className={`tabular ${changeClass(selected.change)}`} style={{ fontSize: 14, fontWeight: 650 }}>
+                {formatSigned(selected.change)}
+              </span>
+              <TrendPill value={selected.changePercent} size="md" />
             </div>
+            <QuoteStatusLine
+              observedAt={streamStatus?.lastTickAt}
+              isGlobal={selectedMeta.region !== 'cn'}
+              isStreaming={isStreamingThis}
+            />
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
@@ -280,36 +287,11 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
           </div>
         </div>
 
-        <div className="quote-metrics-grid">
-          <div className="metric-cell">
-            <span className="metric-label">今开</span>
-            <span className="metric-value tabular">{formatPrice(selected.open)}</span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">昨收</span>
-            <span className="metric-value tabular">{formatPrice(selected.previousClose)}</span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">最高</span>
-            <span className="metric-value tabular text-rise">{formatPrice(selected.high)}</span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">最低</span>
-            <span className="metric-value tabular text-fall">{formatPrice(selected.low)}</span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">成交量</span>
-            <span className="metric-value tabular">
-              {selected.volume > 0 ? formatVolume(selected.volume) : '--'}
-            </span>
-          </div>
-          <div className="metric-cell">
-            <span className="metric-label">成交额</span>
-            <span className="metric-value tabular">
-              {selected.amount > 0 ? formatAmount(selected.amount, amountUnit) : '--'}
-            </span>
-          </div>
-        </div>
+        <IndexQuoteMetricsStrip
+          index={selected}
+          amountUnit={amountUnit}
+          volumeUnit={selectedMeta.region === 'cn' ? '手' : ''}
+        />
       </div>
 
       {/* Multi-Period K-Line & Intraday Chart */}

@@ -63,13 +63,50 @@ export function formatAmount(
   return `${sign}${abs.toFixed(2)}`;
 }
 
-export function formatVolume(vol: number | null | undefined): string {
+export function formatVolume(vol: number | null | undefined, unit = ''): string {
   if (vol === null || vol === undefined || !Number.isFinite(vol) || vol <= 0) {
     return '--';
   }
-  if (vol >= 1e8) return `${(vol / 1e8).toFixed(2)}亿`;
-  if (vol >= 1e4) return `${(vol / 1e4).toFixed(2)}万`;
-  return Math.round(vol).toLocaleString('zh-CN');
+  if (vol >= 1e8) return `${(vol / 1e8).toFixed(2)}亿${unit}`;
+  if (vol >= 1e4) return `${(vol / 1e4).toFixed(2)}万${unit}`;
+  return `${Math.round(vol).toLocaleString('zh-CN')}${unit}`;
+}
+
+export function formatPeRatio(pe: number | null | undefined): string {
+  if (pe === null || pe === undefined || !Number.isFinite(pe)) {
+    return '--';
+  }
+  if (pe < 0) {
+    return '亏损';
+  }
+  return pe.toFixed(2);
+}
+
+export function priceVsPrevClass(
+  value: number | null | undefined,
+  previousClose: number | null | undefined,
+): 'text-rise' | 'text-fall' | 'text-flat' {
+  if (
+    value === null ||
+    value === undefined ||
+    previousClose === null ||
+    previousClose === undefined ||
+    !Number.isFinite(value) ||
+    !Number.isFinite(previousClose) ||
+    value <= 0 ||
+    previousClose <= 0
+  ) {
+    return 'text-flat';
+  }
+  return changeClass(value - previousClose);
+}
+
+export function formatBeijingTimestamp(iso: string | null | undefined): string {
+  const dt = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(dt.getTime())) return '--';
+  const bj = new Date(dt.getTime() + 8 * 3600_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(bj.getUTCMonth() + 1)}-${pad(bj.getUTCDate())} ${pad(bj.getUTCHours())}:${pad(bj.getUTCMinutes())}:${pad(bj.getUTCSeconds())}`;
 }
 
 export function formatTimeShort(iso: string | null | undefined): string {

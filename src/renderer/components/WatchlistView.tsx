@@ -29,14 +29,13 @@ import {
 } from '../../shared/domain/assetIdentifier';
 import {
   changeClass,
-  formatAmount,
   formatNav,
   formatPercent,
   formatPrice,
   formatSigned,
-  formatVolume,
 } from '../utils/format';
 import { MarketChart } from './MarketChart';
+import { QuoteStatusLine, StockQuoteMetricsStrip } from './QuoteMetricsStrip';
 import { DayRangeBar, TrendPill } from './QuoteVisuals';
 
 interface WatchlistViewProps {
@@ -430,24 +429,34 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                     )}
                   </div>
 
-                  <div className="quote-hero" style={{ marginTop: 8, alignItems: 'center' }}>
-                    <span className="quote-price-lg tabular">
+                  <div className="quote-hero" style={{ marginTop: 8, alignItems: 'baseline' }}>
+                    <span className={`quote-price-lg tabular ${changeClass(activeQuote?.change)}`}>
                       {activeQuote
                         ? activeIsFund
                           ? formatNav(activeQuote.price)
                           : `${activeMeta?.isGlobal ? activeMeta.currencySymbol : ''}${formatPrice(activeQuote.price, activeMeta?.priceDecimals ?? 2)}`
                         : '--'}
+                      {!activeIsFund && !activeMeta?.isGlobal && !activeIsIndex && activeQuote ? (
+                        <span style={{ fontSize: 13.5, fontWeight: 550, marginLeft: 3 }}>元</span>
+                      ) : null}
                     </span>
-                    <TrendPill value={activeQuote?.changePercent} size="md" />
                     <span
                       className={`tabular ${changeClass(activeQuote?.change)}`}
-                      style={{ fontSize: 13.5, fontWeight: 600 }}
+                      style={{ fontSize: 14, fontWeight: 650 }}
                     >
                       {activeQuote
-                        ? `${formatSigned(activeQuote.change, activeIsFund ? 4 : (activeMeta?.priceDecimals ?? 2))} 今日`
+                        ? formatSigned(activeQuote.change, activeIsFund ? 4 : (activeMeta?.priceDecimals ?? 2))
                         : '--'}
                     </span>
+                    <TrendPill value={activeQuote?.changePercent} size="md" />
                   </div>
+                  {!activeIsFund && (
+                    <QuoteStatusLine
+                      observedAt={activeQuote?.observedAt}
+                      isGlobal={Boolean(activeMeta?.isGlobal)}
+                      isStreaming={isStreamingActive}
+                    />
+                  )}
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -493,77 +502,13 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               </div>
 
               {!activeIsFund && (
-                <div className="quote-metrics-grid">
-                  <div className="metric-cell">
-                    <span className="metric-label">今开</span>
-                    <span className="metric-value tabular">{formatPrice(activeQuote?.open)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">昨收</span>
-                    <span className="metric-value tabular">{formatPrice(activeQuote?.previousClose)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">最高</span>
-                    <span className="metric-value tabular text-rise">{formatPrice(activeQuote?.high)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">最低</span>
-                    <span className="metric-value tabular text-fall">{formatPrice(activeQuote?.low)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">成交量</span>
-                    <span className="metric-value tabular">{formatVolume(activeQuote?.volume)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">成交额</span>
-                    <span className="metric-value tabular">{formatAmount(activeQuote?.amount, amountUnit)}</span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">换手率</span>
-                    <span className="metric-value tabular">
-                      {activeQuote?.turnoverRate !== null && activeQuote?.turnoverRate !== undefined
-                        ? `${activeQuote.turnoverRate.toFixed(2)}%`
-                        : '--'}
-                    </span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">市盈率 (动)</span>
-                    <span className="metric-value tabular">
-                      {activeQuote?.peRatio !== null && activeQuote?.peRatio !== undefined
-                        ? activeQuote.peRatio.toFixed(2)
-                        : '--'}
-                    </span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">市净率</span>
-                    <span className="metric-value tabular">
-                      {activeQuote?.pbRatio !== null && activeQuote?.pbRatio !== undefined
-                        ? activeQuote.pbRatio.toFixed(2)
-                        : '--'}
-                    </span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">量比 / 振幅</span>
-                    <span className="metric-value tabular">
-                      {activeQuote?.volumeRatio?.toFixed(2) ?? '--'} /{' '}
-                      {activeQuote?.amplitude !== null && activeQuote?.amplitude !== undefined
-                        ? `${activeQuote.amplitude.toFixed(2)}%`
-                        : '--'}
-                    </span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">总市值</span>
-                    <span className="metric-value tabular">
-                      {formatAmount(activeQuote?.totalMarketCap, amountUnit)}
-                    </span>
-                  </div>
-                  <div className="metric-cell">
-                    <span className="metric-label">流通市值</span>
-                    <span className="metric-value tabular">
-                      {formatAmount(activeQuote?.floatMarketCap, amountUnit)}
-                    </span>
-                  </div>
-                </div>
+                <StockQuoteMetricsStrip
+                  quote={activeQuote}
+                  amountUnit={amountUnit}
+                  priceDigits={activeMeta?.priceDecimals ?? 2}
+                  volumeUnit={activeMeta?.isGlobal ? '股' : '手'}
+                  isIndex={activeIsIndex}
+                />
               )}
             </div>
 

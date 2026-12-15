@@ -25,12 +25,11 @@ import {
 } from '../../shared/domain/assetIdentifier';
 import {
   changeClass,
-  formatAmount,
   formatPrice,
   formatSigned,
-  formatVolume,
 } from '../utils/format';
 import { MarketChart } from './MarketChart';
+import { QuoteStatusLine, StockQuoteMetricsStrip } from './QuoteMetricsStrip';
 import { DayRangeBar, TrendPill } from './QuoteVisuals';
 
 interface StockQuickLookModalProps {
@@ -267,17 +266,27 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
                 gap: 12,
               }}
             >
-              <div className="quote-hero" style={{ alignItems: 'center' }}>
-                <span className="quote-price-lg tabular">
-                  {quote ? `${currencyPrefix}${formatPrice(quote.price, priceDigits)}` : '--'}
-                </span>
-                <TrendPill value={quote?.changePercent} size="md" />
-                <span
-                  className={`tabular ${changeClass(quote?.change)}`}
-                  style={{ fontSize: 13.5, fontWeight: 600 }}
-                >
-                  {quote ? `${formatSigned(quote.change, priceDigits)} 今日` : '--'}
-                </span>
+              <div>
+                <div className="quote-hero" style={{ alignItems: 'baseline' }}>
+                  <span className={`quote-price-lg tabular ${changeClass(quote?.change)}`}>
+                    {quote ? `${currencyPrefix}${formatPrice(quote.price, priceDigits)}` : '--'}
+                    {!meta.isGlobal && !isIndex && quote ? (
+                      <span style={{ fontSize: 13.5, fontWeight: 550, marginLeft: 3 }}>元</span>
+                    ) : null}
+                  </span>
+                  <span
+                    className={`tabular ${changeClass(quote?.change)}`}
+                    style={{ fontSize: 14, fontWeight: 650 }}
+                  >
+                    {quote ? formatSigned(quote.change, priceDigits) : '--'}
+                  </span>
+                  <TrendPill value={quote?.changePercent} size="md" />
+                </div>
+                <QuoteStatusLine
+                  observedAt={quote?.observedAt}
+                  isGlobal={meta.isGlobal}
+                  isStreaming={isStreamingThis}
+                />
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
@@ -295,70 +304,14 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
               </div>
             </div>
 
-            <div className="quote-metrics-grid" style={{ marginTop: 10, paddingTop: 9 }}>
-              <div className="metric-cell">
-                <span className="metric-label">今开</span>
-                <span className="metric-value tabular">{formatPrice(quote?.open, priceDigits)}</span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">昨收</span>
-                <span className="metric-value tabular">
-                  {formatPrice(quote?.previousClose, priceDigits)}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">最高</span>
-                <span className="metric-value tabular text-rise">
-                  {formatPrice(quote?.high, priceDigits)}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">最低</span>
-                <span className="metric-value tabular text-fall">
-                  {formatPrice(quote?.low, priceDigits)}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">成交量</span>
-                <span className="metric-value tabular">{formatVolume(quote?.volume)}</span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">成交额</span>
-                <span className="metric-value tabular">
-                  {formatAmount(quote?.amount, amountUnit)}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">换手率</span>
-                <span className="metric-value tabular">
-                  {quote?.turnoverRate !== null && quote?.turnoverRate !== undefined
-                    ? `${quote.turnoverRate.toFixed(2)}%`
-                    : '--'}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">市盈率 (动)</span>
-                <span className="metric-value tabular">
-                  {quote?.peRatio !== null && quote?.peRatio !== undefined
-                    ? quote.peRatio.toFixed(2)
-                    : '--'}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">市净率</span>
-                <span className="metric-value tabular">
-                  {quote?.pbRatio !== null && quote?.pbRatio !== undefined
-                    ? quote.pbRatio.toFixed(2)
-                    : '--'}
-                </span>
-              </div>
-              <div className="metric-cell">
-                <span className="metric-label">总市值</span>
-                <span className="metric-value tabular">
-                  {formatAmount(quote?.totalMarketCap, amountUnit)}
-                </span>
-              </div>
-            </div>
+            <StockQuoteMetricsStrip
+              quote={quote}
+              amountUnit={amountUnit}
+              priceDigits={priceDigits}
+              volumeUnit={meta.isGlobal ? '股' : '手'}
+              isIndex={isIndex}
+              compact
+            />
           </div>
 
           <MarketChart

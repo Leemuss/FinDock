@@ -61,16 +61,16 @@
 
 ---
 
-## 📦 全平台下载（v1.3.0）
+## 📦 全平台下载（v1.3.1）
 
 > 官网直链与 GitHub Releases 同步发布，应用内已内置 **版本热更新**（启动自动检测，支持极速热补丁与完整安装包一键升级）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.3.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-1.3.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.3.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-1.3.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.3.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-Setup-1.3.0.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.3.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-Portable-1.3.0.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.3.1-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.1/FinDock-1.3.1-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.3.1-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.1/FinDock-1.3.1-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.3.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.1/FinDock-Setup-1.3.1.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.3.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.1/FinDock-Portable-1.3.1.exe) | 免安装单文件，双击即用 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -83,8 +83,8 @@
 
 股票自选详情与指数行情统一搭载自研高分 DPR Canvas 图表引擎 [MarketChart.tsx](src/renderer/components/MarketChart.tsx)：
 
-- **顶部全周期切换**：`分时 / 五日 / 日K / 周K / 月K / 5分 / 15分 / 30分 / 60分`，右侧支持 `前复权 / 不复权 / 后复权` 与 `BOLL(20,2)` 轨道开关。
-- **清晰盘面头部**：大字号等宽价格搭配方向箭头涨跌胶囊（`↗ +1.47%`）、日内波动区间可视化进度条（`低 ──●── 高`）与网格化核心指标。
+- **顶部 14 周期完整切换**：`分时 / 五日 / 日K / 周K / 月K / 季K / 年K` 搭配可展开 `分钟 ▾` 菜单（`1分 / 5分 / 15分 / 30分 / 60分 / 120分` 与 `半年K`）；独立均线信息条实时展示 `MA5 / MA10 / MA20 / MA60` 与右侧 `BOLL(20,2)`、`前复权 / 不复权 / 后复权` 切换，绝不遮挡 K 线。
+- **紧凑 3×3 专业盘口头部**：大字号涨跌语义主价与北京时间交易状态条，搭配 3 列 × 3 行对齐核心指标（今开/最高/最低按昨收动态着色、成交量带手/股单位、负市盈率自动标注「亏损」），支持按需展开市净率、振幅、量比与流通市值。
 - **主图均线动态联动**：左上角实时显示彩色 `MA5 / MA10 / MA20 / MA60` 数值并随十字光标刷新；可见区间高低极值标注 + 最新价水平虚线与右侧价格胶囊。
 - **分时 & 五日双轴**：平滑分时曲线 + 渐变面积填充 + 琥珀色均价线（VWAP）+ 昨收 0 轴虚线 + 左价格 / 右涨跌幅 `%` 对称三色刻度。
 - **防遮挡十字光标浮窗**：毛玻璃信息浮窗按光标左右象限自动避让，绝不遮挡正在观察的蜡烛；支持滚轮锚定缩放、左键拖拽平移、双击复位、日期定位与键盘方向键逐柱查看。

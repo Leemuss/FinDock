@@ -151,9 +151,28 @@ describe('Market & Analysis Parsers', () => {
       quoteId: '116.00700',
       key: makeSecurityAssetKey('HK', 'Stock', '00700'),
     };
+    const luckin: SecurityAnalysisAsset = {
+      code: 'LKNCY',
+      name: '瑞幸咖啡(ADR)',
+      market: 'USOTC',
+      kind: 'Stock',
+      quoteId: '153.LKNCY',
+      key: makeSecurityAssetKey('USOTC', 'Stock', 'LKNCY'),
+    };
+    const tsmcTw: SecurityAnalysisAsset = {
+      code: '2330',
+      name: '台积电',
+      market: 'Global',
+      kind: 'Stock',
+      quoteId: '178.2330',
+      key: makeSecurityAssetKey('Global', 'Stock', '2330', '178.2330'),
+    };
     expect(isValidSecurityAsset(nvda)).toBe(true);
     expect(isValidSecurityAsset(tencent)).toBe(true);
+    expect(isValidSecurityAsset(luckin)).toBe(true);
+    expect(isValidSecurityAsset(tsmcTw)).toBe(true);
     expect(isValidSecurityAsset({ ...tencent, quoteId: '105.00700' })).toBe(false);
+    expect(isValidSecurityAsset({ ...luckin, quoteId: '105.LKNCY' })).toBe(false);
 
     const usSnap = parseSecurityPrices(
       {

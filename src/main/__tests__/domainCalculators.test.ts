@@ -72,15 +72,20 @@ describe('assetIdentifier', () => {
     expect(toEastMoneySecId('600519')).toBe('1.600519');
     expect(toEastMoneySecId('000001')).toBe('0.000001');
     expect(toEastMoneySecId('920001')).toBe('0.920001');
+    expect(toEastMoneySecId('113052')).toBe('1.113052');
     expect(toEastMoneySecId('index:1.000300')).toBe('1.000300');
     expect(toTencentSymbol('1.000001')).toBe('sh000001');
     expect(toTencentSymbol('0.399006')).toBe('sz399006');
     expect(toTencentSymbol('920001')).toBe('bj920001');
   });
 
-  it('normalizes global stocks, world indices, market metadata, and catalogs', () => {
+  it('normalizes global stocks, OTC Pink Sheets, multi-country equities, futures, and catalogs', () => {
     expect(makeGlobalStockId(105, 'nvda')).toBe('global:105.NVDA');
+    expect(makeGlobalStockId(153, 'lkncy')).toBe('global:153.LKNCY');
+    expect(makeGlobalStockId(113, 'aum')).toBe('global:113.aum'); // preserves lowercase futures symbol
     expect(normalizeAssetIdentifier('global:105.nvda')).toBe('global:105.NVDA');
+    expect(normalizeAssetIdentifier('global:153.lkncy')).toBe('global:153.LKNCY');
+    expect(normalizeAssetIdentifier('global:113.aum')).toBe('global:113.aum');
     expect(normalizeAssetIdentifier('global:116.00700')).toBe('global:116.00700');
     expect(normalizeAssetIdentifier('index:100.SPX')).toBe('index:100.SPX');
     expect(normalizeAssetIdentifier('index:124.HSTECH')).toBe('index:124.HSTECH');
@@ -89,9 +94,13 @@ describe('assetIdentifier', () => {
     expect(isGlobalStockId('global:105.NVDA')).toBe(true);
     expect(isIndexId('index:100.SPX')).toBe(true);
     expect(displayAssetCode('global:105.NVDA')).toBe('NVDA');
+    expect(displayAssetCode('global:153.LKNCY')).toBe('LKNCY');
+    expect(displayAssetCode('global:113.aum')).toBe('aum');
     expect(displayAssetCode('global:116.00700')).toBe('00700');
     expect(displayAssetCode('index:124.HSTECH')).toBe('HSTECH');
     expect(toEastMoneySecId('global:105.NVDA')).toBe('105.NVDA');
+    expect(toEastMoneySecId('global:153.LKNCY')).toBe('153.LKNCY');
+    expect(toEastMoneySecId('global:113.aum')).toBe('113.aum');
     expect(toEastMoneySecId('index:100.SPX')).toBe('100.SPX');
 
     const usMeta = getAssetMarketMeta('global:105.NVDA');
@@ -99,6 +108,19 @@ describe('assetIdentifier', () => {
     expect(usMeta.currency).toBe('USD');
     expect(usMeta.currencySymbol).toBe('$');
     expect(usMeta.isGlobal).toBe(true);
+
+    const otcMeta = getAssetMarketMeta('global:153.LKNCY');
+    expect(otcMeta.label).toBe('美股粉单');
+    expect(otcMeta.currency).toBe('USD');
+    expect(otcMeta.currencySymbol).toBe('$');
+
+    expect(getAssetMarketMeta('global:176.7203').label).toBe('日股');
+    expect(getAssetMarketMeta('global:177.005930').label).toBe('韩股');
+    expect(getAssetMarketMeta('global:178.2330').label).toBe('台股');
+    expect(getAssetMarketMeta('global:185.SIE').label).toBe('德股');
+    expect(getAssetMarketMeta('global:122.XAU').label).toBe('现货');
+    expect(getAssetMarketMeta('global:133.USDCNH').priceDecimals).toBe(4);
+    expect(getAssetMarketMeta('global:113.aum').label).toBe('期货');
 
     const hkMeta = getAssetMarketMeta('global:116.00700');
     expect(hkMeta.label).toBe('港股');

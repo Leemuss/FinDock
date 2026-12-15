@@ -26,17 +26,27 @@ export function makeSecurityAssetKey(
   market: SecurityAnalysisMarket,
   kind: SecurityAnalysisKind,
   code: string,
+  quoteId?: string,
 ): string {
-  return `eastmoney:${market}:${kind}:${code}:${kind === 'UnitNav' ? 'unit-nav' : 'qfq'}`;
+  const token = market === 'Global' && quoteId ? quoteId : code;
+  return `eastmoney:${market}:${kind}:${token}:${kind === 'UnitNav' ? 'unit-nav' : 'qfq'}`;
 }
 
 export function isValidSecurityAsset(asset: SecurityAnalysisAsset): boolean {
   if (!asset.name.trim()) return false;
   if (asset.market === 'US') {
     return (
-      /^[A-Za-z0-9._-]{1,14}$/.test(asset.code) &&
+      /^[A-Za-z0-9._-]{1,18}$/.test(asset.code) &&
       (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
-      /^(105|106|107)\.[A-Za-z0-9._-]{1,14}$/.test(asset.quoteId) &&
+      /^(105|106|107)\.[A-Za-z0-9._-]{1,18}$/.test(asset.quoteId) &&
+      asset.quoteId.toUpperCase().endsWith(`.${asset.code.toUpperCase()}`)
+    );
+  }
+  if (asset.market === 'USOTC') {
+    return (
+      /^[A-Za-z0-9._-]{1,18}$/.test(asset.code) &&
+      (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
+      /^153\.[A-Za-z0-9._-]{1,18}$/.test(asset.quoteId) &&
       asset.quoteId.toUpperCase().endsWith(`.${asset.code.toUpperCase()}`)
     );
   }
@@ -45,6 +55,14 @@ export function isValidSecurityAsset(asset: SecurityAnalysisAsset): boolean {
       /^\d{5}$/.test(asset.code) &&
       (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
       asset.quoteId === `116.${asset.code}`
+    );
+  }
+  if (asset.market === 'Global') {
+    return (
+      /^[A-Za-z0-9._-]{1,24}$/.test(asset.code) &&
+      (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
+      /^(155|176|177|178|185)\.[A-Za-z0-9._-]{1,24}$/.test(asset.quoteId) &&
+      asset.quoteId.toUpperCase().endsWith(`.${asset.code.toUpperCase()}`)
     );
   }
   if (!/^\d{6}$/.test(asset.code)) return false;
@@ -241,10 +259,20 @@ export class SecurityAnalysisService {
         code = rawCode.toUpperCase();
         quoteId = `${mktNum}.${code}`;
         kind = smallType === 5 ? 'ListedFund' : 'Stock';
+      } else if (mktNum === 153) {
+        market = 'USOTC';
+        code = rawCode.toUpperCase();
+        quoteId = `153.${code}`;
+        kind = 'Stock';
       } else if (mktNum === 116 && /^\d{5}$/.test(rawCode)) {
         market = 'HK';
         kind = 'Stock';
         quoteId = `116.${rawCode}`;
+      } else if ([155, 176, 177, 178, 185].includes(mktNum)) {
+        market = 'Global';
+        code = [155, 185].includes(mktNum) ? rawCode.toUpperCase() : rawCode;
+        quoteId = `${mktNum}.${code}`;
+        kind = 'Stock';
       }
 
       if (!market) continue;
@@ -254,7 +282,7 @@ export class SecurityAnalysisService {
         market,
         kind,
         quoteId,
-        key: makeSecurityAssetKey(market, kind, code),
+        key: makeSecurityAssetKey(market, kind, code, quoteId),
       };
       if (isValidSecurityAsset(asset) && !seen.has(asset.key)) {
         seen.add(asset.key);

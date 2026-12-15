@@ -925,6 +925,7 @@ export class MarketDataService {
   }
 
   private async fetchSecurityQuotes(codes: string[]): Promise<StockQuote[]> {
+    const secIdExactToIdentifier = new Map<string, string>();
     const secIdToIdentifier = new Map<string, string>();
     const rawCodeToIdentifier = new Map<string, string>();
     const secIdList: string[] = [];
@@ -932,6 +933,7 @@ export class MarketDataService {
       try {
         const secId = toEastMoneySecId(id);
         secIdList.push(secId);
+        secIdExactToIdentifier.set(secId, id);
         secIdToIdentifier.set(secId.toUpperCase(), id);
         rawCodeToIdentifier.set(displayAssetCode(id).toUpperCase(), id);
       } catch {
@@ -951,10 +953,12 @@ export class MarketDataService {
             const rawCode = str(item.f12);
             const rawMarket = str(item.f13);
             if (!rawCode) return null;
-            const compositeKey = `${rawMarket}.${rawCode}`.toUpperCase();
+            const exactKey = `${rawMarket}.${rawCode}`;
+            const compositeKey = exactKey.toUpperCase();
             const normalizedMarketKey =
               rawMarket === '128' ? `116.${rawCode}`.toUpperCase() : compositeKey;
             const resolvedId =
+              secIdExactToIdentifier.get(exactKey) ??
               secIdToIdentifier.get(compositeKey) ??
               secIdToIdentifier.get(normalizedMarketKey) ??
               rawCodeToIdentifier.get(rawCode.toUpperCase()) ??
@@ -1479,30 +1483,24 @@ export class MarketDataService {
               continue;
             }
 
-            // Global stocks & ETFs: US (105/106/107), HK (116), UK (155)
-            if (market === 105 || market === 106 || market === 107 || market === 116 || market === 155) {
-              const id = makeGlobalStockId(market, code);
-              if (normalizeAssetIdentifier(id)) {
-                const label =
-                  market === 116
-                    ? '港股'
-                    : market === 155
-                      ? '英股'
-                      : Number(row.smallType) === 5
-                        ? '美股ETF'
-                        : '美股';
-                list.push({
-                  identifier: id,
-                  code: code.toUpperCase(),
-                  name,
-                  pinYin,
-                  marketName: label,
-                });
-              }
+            // Exclude non-tradable concept / sector board tags
+            if (market === 90 || ['概念', '板块', '行业', '地域'].includes(secTypeName)) {
               continue;
             }
 
-            // Domestic A-shares & listed ETFs/LOFs
+            // OTC mutual funds returned directly by codetable
+            if (market === 150 && /^\d{6}$/.test(code)) {
+              list.push({
+                identifier: makeMutualFundId(code),
+                code,
+                name,
+                pinYin,
+                marketName: '场外基金',
+              });
+              continue;
+            }
+
+            // Domestic A-shares & listed ETFs/LOFs (keep clean 6-digit identifier)
             if (
               (market === 0 || market === 1) &&
               ['沪A', '深A', '京A', '科创板', '创业板', '基金'].includes(secTypeName)
@@ -1519,14 +1517,27 @@ export class MarketDataService {
               continue;
             }
 
-            // OTC mutual funds returned directly by codetable
-            if (market === 150 && /^\d{6}$/.test(code)) {
+            // Universal EastMoney tradable markets:
+            // US (105/106/107), US OTC Pink Sheets (153, e.g., LKNCY), HK (116), UK (155),
+            // Japan (176), Korea (177), Taiwan (178), Germany (185), Spot (122), FX (119/120/133),
+            // Futures (101/102/113/...), B-shares, Convertible Bonds, NEEQ, and any other tradable market
+            const id = makeGlobalStockId(market, code);
+            if (normalizeAssetIdentifier(id)) {
+              const meta = getAssetMarketMeta(id);
+              const marketLabel =
+                (market === 105 || market === 106 || market === 107) && Number(row.smallType) === 5
+                  ? '美股ETF'
+                  : market === 153
+                    ? '美股粉单'
+                    : meta.label !== '国际市场'
+                      ? meta.label
+                      : secTypeName || meta.label;
               list.push({
-                identifier: makeMutualFundId(code),
-                code,
+                identifier: id,
+                code: displayAssetCode(id),
                 name,
                 pinYin,
-                marketName: '场外基金',
+                marketName: marketLabel,
               });
             }
           }

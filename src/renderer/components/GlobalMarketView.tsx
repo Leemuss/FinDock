@@ -178,7 +178,7 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
           <input
             className="input"
             style={{ paddingLeft: 32 }}
-            placeholder="全球快速检索：美股 (NVDA / AAPL / SPY)、港股 (00700 / 腾讯)、英股、全球股指 (SPX / HSI / N225) 或 A 股..."
+            placeholder="全球全市场检索：美股/粉单 (NVDA / LKNCY / 瑞幸)、港股 (00700)、日/韩/台/德/英股、黄金外汇期货、全球股指或 A 股..."
             value={searchInput}
             onFocus={() => setDropdownOpen(true)}
             onBlur={() => window.setTimeout(() => setDropdownOpen(false), 180)}

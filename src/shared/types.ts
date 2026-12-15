@@ -332,7 +332,15 @@ export type IndexChannelZone =
   | 'near-upper'
   | 'above-upper';
 
-export type SecurityAnalysisMarket = 'Shanghai' | 'Shenzhen' | 'Beijing' | 'US' | 'HK' | 'OffExchange';
+export type SecurityAnalysisMarket =
+  | 'Shanghai'
+  | 'Shenzhen'
+  | 'Beijing'
+  | 'US'
+  | 'USOTC'
+  | 'HK'
+  | 'Global'
+  | 'OffExchange';
 export type SecurityAnalysisKind = 'Stock' | 'ListedFund' | 'UnitNav';
 
 export interface SecurityAnalysisAsset {

@@ -4,6 +4,17 @@ const MUTUAL_FUND_PREFIX = 'fund:';
 const INDEX_PREFIX = 'index:';
 const GLOBAL_PREFIX = 'global:';
 
+// Markets whose ticker symbols are canonically uppercase (US, US OTC Pink Sheets, UK, Germany)
+const UPPERCASE_TICKER_MARKETS = new Set([105, 106, 107, 153, 155, 185]);
+const FUTURES_MARKETS = new Set([101, 102, 103, 104, 112, 113, 114, 115, 130, 131, 142, 220, 225]);
+const FX_MARKETS = new Set([119, 120, 133]);
+
+function normalizeMarketTicker(marketStr: string, rawCode: string): string {
+  const m = Number(marketStr);
+  const trimmed = rawCode.trim();
+  return UPPERCASE_TICKER_MARKETS.has(m) ? trimmed.toUpperCase() : trimmed;
+}
+
 export function isSixDigitCode(code: string | null | undefined): code is string {
   return typeof code === 'string' && /^\d{6}$/.test(code);
 }
@@ -27,7 +38,8 @@ export function makeMutualFundId(code: string): string {
 }
 
 export function makeGlobalStockId(market: number | string, code: string): string {
-  return `${GLOBAL_PREFIX}${String(market).trim()}.${code.trim().toUpperCase()}`;
+  const marketStr = String(market).trim();
+  return `${GLOBAL_PREFIX}${marketStr}.${normalizeMarketTicker(marketStr, code)}`;
 }
 
 export function makeIndexId(secId: string): string {
@@ -67,10 +79,10 @@ export function tryGetGlobalSecId(identifier: string | null | undefined): string
   const value = identifier?.trim();
   if (!value || !isGlobalStockId(value)) return null;
   const rest = value.slice(GLOBAL_PREFIX.length);
-  if (/^\d{1,3}\.[A-Za-z0-9._-]{1,18}$/.test(rest)) {
+  if (/^\d{1,3}\.[A-Za-z0-9._-]{1,24}$/.test(rest)) {
     const dot = rest.indexOf('.');
     const market = rest.slice(0, dot);
-    const code = rest.slice(dot + 1).toUpperCase();
+    const code = normalizeMarketTicker(market, rest.slice(dot + 1));
     return `${market}.${code}`;
   }
   return null;
@@ -81,12 +93,12 @@ export function tryGetIndexSecId(code: string | null | undefined): string | null
   if (!value) return null;
   if (isIndexId(value)) {
     const rest = value.slice(INDEX_PREFIX.length);
-    if (/^\d{1,3}\.[A-Za-z0-9._-]{1,18}$/.test(rest)) {
+    if (/^\d{1,3}\.[A-Za-z0-9._-]{1,24}$/.test(rest)) {
       return rest;
     }
     return null;
   }
-  if (/^(0|1|2|100|124)\.[A-Za-z0-9._-]{2,16}$/.test(value)) {
+  if (/^(0|1|2|100|124)\.[A-Za-z0-9._-]{2,20}$/.test(value)) {
     return value;
   }
   return null;
@@ -124,7 +136,10 @@ export function toEastMoneySecId(code: string): string {
   const market =
     normalized.startsWith('920')
       ? '0'
-      : normalized[0] === '5' || normalized[0] === '6' || normalized[0] === '9'
+      : normalized.startsWith('11') ||
+          normalized[0] === '5' ||
+          normalized[0] === '6' ||
+          normalized[0] === '9'
         ? '1'
         : '0';
   return `${market}.${normalized}`;
@@ -153,6 +168,7 @@ export interface AssetMarketMeta {
   currencySymbol: string;
   region: GlobalRegion;
   isGlobal: boolean;
+  priceDecimals?: number;
 }
 
 export function getAssetMarketMeta(identifier: string): AssetMarketMeta {
@@ -171,13 +187,26 @@ export function getAssetMarketMeta(identifier: string): AssetMarketMeta {
         isGlobal: found.region !== 'cn',
       };
     }
-    return { label: '指数', currency: '点', currencySymbol: '', region: 'cn', isGlobal: false };
+    const mkt = Number(secId.split('.')[0]);
+    const isIntl = mkt === 100 || mkt === 124;
+    return {
+      label: isIntl ? '国际指数' : '指数',
+      currency: '点',
+      currencySymbol: '',
+      region: isIntl ? 'americas' : 'cn',
+      isGlobal: isIntl,
+    };
   }
   if (isGlobalStockId(identifier)) {
     const secId = tryGetGlobalSecId(identifier) ?? '';
-    const market = Number(secId.split('.')[0]);
+    const dot = secId.indexOf('.');
+    const market = Number(dot >= 0 ? secId.slice(0, dot) : secId);
+    const code = dot >= 0 ? secId.slice(dot + 1) : '';
     if (market === 105 || market === 106 || market === 107) {
       return { label: '美股', currency: 'USD', currencySymbol: '$', region: 'americas', isGlobal: true };
+    }
+    if (market === 153) {
+      return { label: '美股粉单', currency: 'USD', currencySymbol: '$', region: 'americas', isGlobal: true };
     }
     if (market === 116 || market === 128) {
       return { label: '港股', currency: 'HKD', currencySymbol: 'HK$', region: 'apac', isGlobal: true };
@@ -185,7 +214,56 @@ export function getAssetMarketMeta(identifier: string): AssetMarketMeta {
     if (market === 155) {
       return { label: '英股', currency: 'GBP', currencySymbol: '£', region: 'europe', isGlobal: true };
     }
-    return { label: '海外股市', currency: '', currencySymbol: '', region: 'americas', isGlobal: true };
+    if (market === 176) {
+      return { label: '日股', currency: 'JPY', currencySymbol: '¥', region: 'apac', isGlobal: true };
+    }
+    if (market === 177) {
+      return { label: '韩股', currency: 'KRW', currencySymbol: '₩', region: 'apac', isGlobal: true };
+    }
+    if (market === 178) {
+      return { label: '台股', currency: 'TWD', currencySymbol: 'NT$', region: 'apac', isGlobal: true };
+    }
+    if (market === 185) {
+      return { label: '德股', currency: 'EUR', currencySymbol: '€', region: 'europe', isGlobal: true };
+    }
+    if (market === 122) {
+      return { label: '现货', currency: 'USD', currencySymbol: '$', region: 'americas', isGlobal: true };
+    }
+    if (FX_MARKETS.has(market)) {
+      return {
+        label: '外汇',
+        currency: '',
+        currencySymbol: '',
+        region: 'americas',
+        isGlobal: true,
+        priceDecimals: 4,
+      };
+    }
+    if (FUTURES_MARKETS.has(market)) {
+      return { label: '期货', currency: '', currencySymbol: '', region: 'americas', isGlobal: true };
+    }
+    if (market === 1) {
+      if (code.startsWith('900')) {
+        return { label: '沪B', currency: 'USD', currencySymbol: '$', region: 'cn', isGlobal: true, priceDecimals: 3 };
+      }
+      if (code.startsWith('11')) {
+        return { label: '沪债/转债', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false, priceDecimals: 3 };
+      }
+      return { label: '沪市', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false };
+    }
+    if (market === 0) {
+      if (code.startsWith('200')) {
+        return { label: '深B', currency: 'HKD', currencySymbol: 'HK$', region: 'cn', isGlobal: true };
+      }
+      if (code.startsWith('12')) {
+        return { label: '深债/转债', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false, priceDecimals: 3 };
+      }
+      if (code.startsWith('4') || code.startsWith('8')) {
+        return { label: '新三板', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false };
+      }
+      return { label: '深市', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false };
+    }
+    return { label: '国际市场', currency: '', currencySymbol: '', region: 'americas', isGlobal: true };
   }
   if (isListedFundCode(identifier)) {
     return { label: '场内基金', currency: 'CNY', currencySymbol: '¥', region: 'cn', isGlobal: false };

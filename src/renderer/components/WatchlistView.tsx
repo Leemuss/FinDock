@@ -268,6 +268,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               const meta = getAssetMarketMeta(code);
               const isSelected = activeCode === code;
               const currPrefix = meta.isGlobal && meta.currencySymbol ? meta.currencySymbol : '';
+              const priceDigits = meta.priceDecimals ?? 2;
               return (
                 <div
                   key={code}
@@ -295,7 +296,11 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div className={`tabular ${changeClass(q?.changePercent)}`} style={{ fontWeight: 700, fontSize: 13 }}>
-                        {q ? (isFund ? formatNav(q.price) : `${currPrefix}${formatPrice(q.price)}`) : '--'}
+                        {q
+                          ? isFund
+                            ? formatNav(q.price)
+                            : `${currPrefix}${formatPrice(q.price, priceDigits)}`
+                          : '--'}
                       </div>
                       <div className={`tabular ${changeClass(q?.changePercent)}`} style={{ fontSize: 11 }}>
                         {q ? formatPercent(q.changePercent) : '--'}
@@ -396,7 +401,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       {activeQuote
                         ? activeIsFund
                           ? formatNav(activeQuote.price)
-                          : `${activeMeta?.isGlobal ? activeMeta.currencySymbol : ''}${formatPrice(activeQuote.price)}`
+                          : `${activeMeta?.isGlobal ? activeMeta.currencySymbol : ''}${formatPrice(activeQuote.price, activeMeta?.priceDecimals ?? 2)}`
                         : '--'}
                     </span>
                     <TrendPill value={activeQuote?.changePercent} size="md" />
@@ -405,7 +410,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       style={{ fontSize: 13.5, fontWeight: 600 }}
                     >
                       {activeQuote
-                        ? `${formatSigned(activeQuote.change, activeIsFund ? 4 : 2)} 今日`
+                        ? `${formatSigned(activeQuote.change, activeIsFund ? 4 : (activeMeta?.priceDecimals ?? 2))} 今日`
                         : '--'}
                     </span>
                   </div>

@@ -59,16 +59,16 @@
 
 ---
 
-## 📦 全平台下载（v1.1.0）
+## 📦 全平台下载（v1.1.1）
 
 > 官网直链与 GitHub Releases 同步发布。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.1.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.1.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.1.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Setup-1.1.0.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.1.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Portable-1.1.0.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.1.1-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.1/FinDock-1.1.1-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.1.1-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.1/FinDock-1.1.1-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.1.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.1/FinDock-Setup-1.1.1.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.1.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.1/FinDock-Portable-1.1.1.exe) | 免安装单文件，双击即用 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -93,7 +93,7 @@
 ## 🧩 完整 9 大核心模块
 
 1. **市场概览** (`⌘/Ctrl+1`)：A 股十大主要指数 Bento 卡片、全球 8 大核心股指速览条、沪深京全市场涨跌分布与涨跌停统计、领涨行业速览与行业板块主力资金流排行。
-2. **全球市场** (`⌘/Ctrl+2`)：收录 **27 个国际主要股指**（美洲：道琼斯/标普500/纳指/纳指100/加拿大/巴西/墨西哥；亚太港台：恒生/恒生科技/国企/日经225/韩国KOSPI/台湾加权/印度SENSEX/新加坡/澳洲/越南/印尼；欧洲：英国富时100/德国DAX30/法国CAC40/欧洲斯托克50/瑞士/荷兰/西班牙/意大利/俄罗斯）+ **美股热门成交 / 港股核心活跃 / 热门中概股**榜单 + 全球股票一键检索看 K 线与加自选。
+2. **全球市场** (`⌘/Ctrl+2`)：收录 **27 个国际主要股指**（美洲：道琼斯/标普500/纳指/纳指100/加拿大/巴西/墨西哥；亚太港台：恒生/恒生科技/国企/日经225/韩国KOSPI/台湾加权/印度SENSEX/新加坡/澳洲/越南/印尼；欧洲：英国富时100/德国DAX30/法国CAC40/欧洲斯托克50/瑞士/荷兰/西班牙/意大利/俄罗斯）+ **美股热门成交 / 港股核心活跃 / 热门中概股**榜单 + 全市场检索（支持美股、**美股粉单 OTC 如 LKNCY**、港股、日/韩/台/德/英股、沪深 B 股、可转债、现货黄金、主要外汇与国内外期货）。
 3. **实时消息** (`⌘/Ctrl+3`)：7×24 财经快讯与国内外公开资讯实时聚合，财经要闻醒目标识，点击在系统浏览器打开原文。
 4. **指数行情** (`⌘/Ctrl+4`)：覆盖中国 A 股与全球共 **37 个主要股指**，支持按地区一键切换，查看完整分时、五日与多周期 K 线及技术指标。
 5. **指数分析** (`⌘/Ctrl+5`)：内置中证红利全收益 `H00922`（含 `000922` 交易日历复核）与 `000922`，个人核验目录支持扩展 A 股与全球核心基准（`标普500 SPX / 纳指100 NDX100 / 恒生 HSI / 恒生科技 HSTECH / 日经225 N225 / 德国DAX30 GDAXI`），绘制 `±1.5σ` 对数回归通道并提供 H00922 通道位置提醒。

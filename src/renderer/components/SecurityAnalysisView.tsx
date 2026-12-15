@@ -180,7 +180,7 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
           <input
             className="input"
             style={{ paddingLeft: 32 }}
-            placeholder="搜索沪深京 A 股、美股 (NVDA/AAPL)、港股 (00700)、ETF 或场外公募基金..."
+            placeholder="搜索 A 股、美股/粉单 (NVDA/LKNCY)、港股 (00700)、日/韩/台/德/英股、ETF 或场外基金..."
             value={query}
             onFocus={() => setDropdownOpen(true)}
             onChange={(e) => {
@@ -227,11 +227,27 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
                         ? asset.kind === 'ListedFund'
                           ? '美股ETF · 前复权'
                           : '美股 · 前复权'
-                        : asset.market === 'HK'
-                          ? '港股 · 前复权'
-                          : asset.kind === 'ListedFund'
-                            ? '场内基金 · 前复权'
-                            : `${asset.market === 'Shanghai' ? '沪A' : asset.market === 'Shenzhen' ? '深A' : '京A'} · 前复权`}
+                        : asset.market === 'USOTC'
+                          ? '美股粉单 · 前复权'
+                          : asset.market === 'HK'
+                            ? '港股 · 前复权'
+                            : asset.market === 'Global'
+                              ? `${
+                                  asset.quoteId.startsWith('176.')
+                                    ? '日股'
+                                    : asset.quoteId.startsWith('177.')
+                                      ? '韩股'
+                                      : asset.quoteId.startsWith('178.')
+                                        ? '台股'
+                                        : asset.quoteId.startsWith('185.')
+                                          ? '德股'
+                                          : asset.quoteId.startsWith('155.')
+                                            ? '英股'
+                                            : '海外股'
+                                } · 前复权`
+                              : asset.kind === 'ListedFund'
+                                ? '场内基金 · 前复权'
+                                : `${asset.market === 'Shanghai' ? '沪A' : asset.market === 'Shenzhen' ? '深A' : '京A'} · 前复权`}
                   </span>
                 </button>
               ))}

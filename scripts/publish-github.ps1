@@ -9,7 +9,7 @@
 param(
   [string]$Owner = 'Leemuss',
   [string]$Repo = 'FinDock',
-  [string]$Tag = 'v1.1.0',
+  [string]$Tag = 'v1.1.1',
   [string]$Proxy = 'http://127.0.0.1:7897'
 )
 

@@ -87,10 +87,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
       setDebouncedKeyword(keyword.trim());
       setPage(1);
     }, 180);
-    const pageStockCodes = useMemo(() => items.map((s) => s.code), [items]);
-  const contextLabel = `${sector.name} · 第 ${currentPage} 页`;
-
-  return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [keyword]);
 
   const loadPage = useCallback(
@@ -331,10 +328,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
                 {items.map((stock, idx) => {
                   const rank = rangeStart + idx;
                   const inWl = watchlist.includes(stock.code);
-                  const pageStockCodes = useMemo(() => items.map((s) => s.code), [items]);
-  const contextLabel = `${sector.name} · 第 ${currentPage} 页`;
-
-  return (
+                  return (
                     <tr
                       key={stock.code}
                       style={{ cursor: 'pointer' }}

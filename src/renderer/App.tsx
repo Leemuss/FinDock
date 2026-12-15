@@ -160,7 +160,7 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.2.2');
+  const [appVersion, setAppVersion] = useState('1.2.3');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -189,6 +189,9 @@ export const App: React.FC = () => {
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+  const overviewScrollTopRef = useRef<number>(0);
+  const holdingsScrollTopRef = useRef<number>(0);
 
   const platform = useMemo(() => window.finDockApi.getPlatform(), []);
   const isMac = platform === 'darwin';
@@ -294,7 +297,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.2.2'),
+        window.finDockApi.getAppVersion().catch(() => '1.2.3'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
       ]);
@@ -417,15 +420,59 @@ export const App: React.FC = () => {
     setPage('indices');
   };
 
+  const handleOpenSector = (sec: SectorPerformance) => {
+    if (contentScrollRef.current) {
+      overviewScrollTopRef.current = contentScrollRef.current.scrollTop;
+    }
+    setActiveSector(sec);
+    requestAnimationFrame(() => {
+      if (contentScrollRef.current) {
+        contentScrollRef.current.scrollTop = 0;
+      }
+    });
+  };
+
+  const handleCloseSector = () => {
+    const savedScrollTop = overviewScrollTopRef.current;
+    setActiveSector(null);
+    requestAnimationFrame(() => {
+      if (contentScrollRef.current) {
+        contentScrollRef.current.scrollTop = savedScrollTop;
+      }
+    });
+  };
+
+  const handleOpenFundDetail = (fundId: string) => {
+    if (page === 'holdings' && contentScrollRef.current) {
+      holdingsScrollTopRef.current = contentScrollRef.current.scrollTop;
+    }
+    setQuickLook(null);
+    setActiveFundDetailId(fundId);
+    setPage('holdings');
+    requestAnimationFrame(() => {
+      if (contentScrollRef.current) {
+        contentScrollRef.current.scrollTop = 0;
+      }
+    });
+  };
+
+  const handleCloseFundDetail = () => {
+    const savedScrollTop = holdingsScrollTopRef.current;
+    setActiveFundDetailId(null);
+    requestAnimationFrame(() => {
+      if (contentScrollRef.current) {
+        contentScrollRef.current.scrollTop = savedScrollTop;
+      }
+    });
+  };
+
   const handleOpenQuickLook = (
     identifier: string,
     siblingCodes?: string[],
     contextLabel?: string,
   ) => {
     if (isMutualFundId(identifier)) {
-      setQuickLook(null);
-      setActiveFundDetailId(identifier);
-      setPage('holdings');
+      handleOpenFundDetail(identifier);
       return;
     }
     setQuickLook({ code: identifier, siblingCodes, contextLabel });
@@ -434,8 +481,7 @@ export const App: React.FC = () => {
 
   const handleInspectHoldingAsset = (identifier: string) => {
     if (isMutualFundId(identifier)) {
-      setActiveFundDetailId(identifier);
-      setPage('holdings');
+      handleOpenFundDetail(identifier);
     } else {
       handleOpenQuickLook(
         identifier,
@@ -682,28 +728,32 @@ export const App: React.FC = () => {
           </div>
         </header>
 
-        <div className="content-scroll">
-          {page === 'overview' &&
-            (activeSector ? (
-              <SectorDetailView
-                sector={activeSector}
-                watchlist={watchlist}
-                amountUnit={settings.amountUnit}
-                onBack={() => setActiveSector(null)}
-                onInspectStock={handleOpenQuickLook}
-                onAddWatchlist={handleAddWatchlistFromGlobal}
-              />
-            ) : (
-              <MarketOverviewView
-                overview={overview}
-                loading={overviewLoading}
-                amountUnit={settings.amountUnit}
-                onRefresh={() => void refreshOverview(true)}
-                onInspectIndex={handleInspectIndex}
-                onOpenGlobalMarket={() => setPage('global')}
-                onInspectSector={(sec) => setActiveSector(sec)}
-              />
-            ))}
+        <div className="content-scroll" ref={contentScrollRef}>
+          {page === 'overview' && (
+            <>
+              <div style={{ display: activeSector ? 'none' : 'block' }}>
+                <MarketOverviewView
+                  overview={overview}
+                  loading={overviewLoading}
+                  amountUnit={settings.amountUnit}
+                  onRefresh={() => void refreshOverview(true)}
+                  onInspectIndex={handleInspectIndex}
+                  onOpenGlobalMarket={() => setPage('global')}
+                  onInspectSector={handleOpenSector}
+                />
+              </div>
+              {activeSector && (
+                <SectorDetailView
+                  sector={activeSector}
+                  watchlist={watchlist}
+                  amountUnit={settings.amountUnit}
+                  onBack={handleCloseSector}
+                  onInspectStock={handleOpenQuickLook}
+                  onAddWatchlist={handleAddWatchlistFromGlobal}
+                />
+              )}
+            </>
+          )}
 
           {page === 'global' && (
             <GlobalMarketView
@@ -768,10 +818,7 @@ export const App: React.FC = () => {
                 setWatchlist(saved);
               }}
               onRefreshQuotes={(extra) => refreshQuotes(extra, true)}
-              onOpenFundDetail={(fundId) => {
-                setActiveFundDetailId(fundId);
-                setPage('holdings');
-              }}
+              onOpenFundDetail={handleOpenFundDetail}
               adjust={settings.chartAdjust}
               onAdjustChange={(adj) => void updateSettings({ chartAdjust: adj })}
               subIndicator={settings.chartSubIndicator}
@@ -784,34 +831,38 @@ export const App: React.FC = () => {
             />
           )}
 
-          {page === 'holdings' &&
-            (activeFundDetailId ? (
-              <FundDetailView
-                fundId={activeFundDetailId}
-                holding={holdings.find((h) => h.code === activeFundDetailId)}
-                privacy={settings.privacy}
-                amountUnit={settings.amountUnit}
-                resolvedTheme={resolvedTheme}
-                onBack={() => setActiveFundDetailId(null)}
-              />
-            ) : (
-              <HoldingsView
-                holdings={holdings}
-                quotes={quotes}
-                privacy={settings.privacy}
-                amountUnit={settings.amountUnit}
-                onSaveHoldings={async (next) => {
-                  const saved = await window.finDockApi.saveHoldings(next);
-                  setHoldings(saved);
-                }}
-                onUpdatePrivacy={async (patch: Partial<PrivacySettings>) => {
-                  await updateSettings({ privacy: { ...settings.privacy, ...patch } });
-                }}
-                onRefreshQuotes={() => refreshQuotes(undefined, true)}
-                onInspectAsset={handleInspectHoldingAsset}
-                onToast={showToast}
-              />
-            ))}
+          {page === 'holdings' && (
+            <>
+              <div style={{ display: activeFundDetailId ? 'none' : 'block' }}>
+                <HoldingsView
+                  holdings={holdings}
+                  quotes={quotes}
+                  privacy={settings.privacy}
+                  amountUnit={settings.amountUnit}
+                  onSaveHoldings={async (next) => {
+                    const saved = await window.finDockApi.saveHoldings(next);
+                    setHoldings(saved);
+                  }}
+                  onUpdatePrivacy={async (patch: Partial<PrivacySettings>) => {
+                    await updateSettings({ privacy: { ...settings.privacy, ...patch } });
+                  }}
+                  onRefreshQuotes={() => refreshQuotes(undefined, true)}
+                  onInspectAsset={handleInspectHoldingAsset}
+                  onToast={showToast}
+                />
+              </div>
+              {activeFundDetailId && (
+                <FundDetailView
+                  fundId={activeFundDetailId}
+                  holding={holdings.find((h) => h.code === activeFundDetailId)}
+                  privacy={settings.privacy}
+                  amountUnit={settings.amountUnit}
+                  resolvedTheme={resolvedTheme}
+                  onBack={handleCloseFundDetail}
+                />
+              )}
+            </>
+          )}
 
           {page === 'settings' && (
             <SettingsView

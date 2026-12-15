@@ -35,18 +35,54 @@ describe('Market & Analysis Parsers', () => {
     expect(rows[0].fields[3]).toBe('3350.25');
   });
 
-  it('parses TongHuaShun HTML fallback sectors table and extracts real THS codes', () => {
+  it('parses live 12-column TongHuaShun HTML fallback sectors table accurately', () => {
     const html = `
       <table>
-        <tr><td>1</td><td><a href="http://q.10jqka.com.cn/thshy/detail/code/881121/">半导体</a></td><td>+2.85%</td><td>420.5</td><td>36.2</td><td>85</td><td>12</td><td>3.1</td><td>中芯国际</td></tr>
+        <tr>
+          <td>1</td>
+          <td><a href="http://q.10jqka.com.cn/thshy/detail/code/881121/">半导体</a></td>
+          <td>+2.85%</td>
+          <td>824.34</td>
+          <td>420.50</td>
+          <td>36.20</td>
+          <td>85</td>
+          <td>12</td>
+          <td>18.75</td>
+          <td>中芯国际</td>
+          <td>92.50</td>
+          <td>10.01</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><a href="http://q.10jqka.com.cn/thshy/detail/code/881125/">汽车整车</a></td>
+          <td>+1.54%</td>
+          <td>512.10</td>
+          <td>108.22</td>
+          <td>-5.12</td>
+          <td>12</td>
+          <td>8</td>
+          <td>9.73</td>
+          <td>江淮汽车</td>
+          <td>38.40</td>
+          <td>4.20</td>
+        </tr>
       </table>
     `;
     const sectors = parseTongHuaShunSectors(html);
-    expect(sectors.length).toBe(1);
+    expect(sectors.length).toBe(2);
     expect(sectors[0].code).toBe('ths:881121');
     expect(sectors[0].name).toBe('半导体');
     expect(sectors[0].changePercent).toBeCloseTo(2.85, 2);
+    expect(sectors[0].turnoverAmount).toBeCloseTo(420.5e8, 0);
     expect(sectors[0].netInflow).toBeCloseTo(36.2e8, 0);
+    expect(sectors[0].risingCount).toBe(85);
+    expect(sectors[0].fallingCount).toBe(12);
+    expect(sectors[0].representativeStock).toBe('中芯国际');
+
+    expect(sectors[1].netInflow).toBeCloseTo(-5.12e8, 0);
+    expect(sectors[1].risingCount).toBe(12);
+    expect(sectors[1].fallingCount).toBe(8);
+    expect(sectors[1].representativeStock).toBe('江淮汽车');
   });
 
   it('sorts and paginates sector constituent stocks across change, inflow, outflow, and keyword filters', () => {

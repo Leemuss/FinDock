@@ -1124,6 +1124,10 @@ button {
   vertical-align: middle;
 }
 
+.data-table td.tabular {
+  white-space: nowrap;
+}
+
 .data-table tbody tr {
   transition: background var(--dur-fast) var(--ease-mac);
 }
@@ -1136,7 +1140,21 @@ button {
   background: var(--accent-soft);
 }
 
-.text-right {
+.text-left,
+.data-table th.text-left,
+.data-table td.text-left {
+  text-align: left;
+}
+
+.text-center,
+.data-table th.text-center,
+.data-table td.text-center {
+  text-align: center;
+}
+
+.text-right,
+.data-table th.text-right,
+.data-table td.text-right {
   text-align: right;
 }
 

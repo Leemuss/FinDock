@@ -60,16 +60,16 @@
 
 ---
 
-## 📦 全平台下载（v1.2.2）
+## 📦 全平台下载（v1.2.3）
 
 > 官网直链与 GitHub Releases 同步发布，应用内已内置 **版本热更新**（启动自动检测，支持极速热补丁与完整安装包一键升级）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.2.2-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.2/FinDock-1.2.2-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.2.2-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.2/FinDock-1.2.2-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.2.2.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.2/FinDock-Setup-1.2.2.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.2.2.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.2/FinDock-Portable-1.2.2.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.2.3-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-1.2.3-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.2.3-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-1.2.3-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.2.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-Setup-1.2.3.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.2.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-Portable-1.2.3.exe) | 免安装单文件，双击即用 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

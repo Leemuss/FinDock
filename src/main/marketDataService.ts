@@ -243,17 +243,24 @@ export function parseTongHuaShunSectors(html: string): SectorPerformance[] {
     const tds = Array.from(tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)).map((m) =>
       stripHtml(m[1]),
     );
-    if (tds.length < 8) continue;
+    if (tds.length < 9) continue;
     const name = tds[1];
     if (!name || name === '板块') continue;
     const changePercent = num(tds[2].replace('%', ''), NaN);
     if (!Number.isFinite(changePercent)) continue;
     const codeMatch = tr[1].match(/detail\/code\/(\d{6})\//i);
-    const turnoverYi = num(tds[3], 0);
-    const netInflowYi = num(tds[4], 0);
-    const rising = Math.round(num(tds[5], 0));
-    const falling = Math.round(num(tds[6], 0));
-    const repStock = tds[8] ?? '';
+
+    // Live q.10jqka.com.cn/thshy/ uses 12 columns:
+    // [0]序号 [1]板块 [2]涨跌幅(%) [3]总成交量(万手) [4]总成交额(亿) [5]净流入(亿)
+    // [6]上涨家数 [7]下跌家数 [8]均价 [9]领涨股 [10]最新价 [11]领涨股涨跌幅(%)
+    const isFull12Col = tds.length >= 10;
+    const turnoverYi = isFull12Col ? num(tds[4], 0) : num(tds[3], 0);
+    const netInflowYi = isFull12Col ? num(tds[5], 0) : num(tds[4], 0);
+    const rising = Math.max(0, Math.round(num(isFull12Col ? tds[6] : tds[5], 0)));
+    const falling = Math.max(0, Math.round(num(isFull12Col ? tds[7] : tds[6], 0)));
+    const repStock = (isFull12Col ? tds[9] : tds[8]) ?? '';
+    const repPct = isFull12Col ? num((tds[11] ?? '').replace('%', ''), 0) : 0;
+
     rows.push({
       code: codeMatch ? `ths:${codeMatch[1]}` : `ths:${name}`,
       name,
@@ -265,7 +272,7 @@ export function parseTongHuaShunSectors(html: string): SectorPerformance[] {
       turnoverAmount: turnoverYi * 1e8,
       netInflowRatio: turnoverYi > 0 ? (netInflowYi / turnoverYi) * 100 : 0,
       representativeStock: repStock,
-      representativeStockChangePercent: 0,
+      representativeStockChangePercent: repPct,
       dataSource: 'tonghuashun',
       flowScope: 'net-flow',
     });

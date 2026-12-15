@@ -311,7 +311,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
             <table className="data-table">
               <thead>
                 <tr>
-                  <th style={{ width: 42 }}>#</th>
+                  <th className="text-center" style={{ width: 42 }}>#</th>
                   <th>股票名称 / 代码</th>
                   <th className="text-right">最新价</th>
                   <th className="text-right">涨跌幅</th>
@@ -335,7 +335,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
                       onClick={() => onInspectStock(stock.code, pageStockCodes, contextLabel)}
                       title="点击在悬浮窗中查看该股分时与多周期 K 线"
                     >
-                      <td className="tabular text-muted">{rank}</td>
+                      <td className="text-center tabular text-muted">{rank}</td>
                       <td>
                         <div style={{ fontWeight: 650 }}>{stock.name}</div>
                         <div className="mono text-muted" style={{ fontSize: 11 }}>

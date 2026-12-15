@@ -1,0 +1,1583 @@
+import {
+  AdjustMode,
+  Candle,
+  ChartPeriodKey,
+  DatasetResult,
+  FundConfirmedNavSnapshot,
+  FundDetailBundle,
+  FundEstimateSnapshot,
+  FundNavPoint,
+  FundProfile,
+  IntradayPoint,
+  IntradaySeries,
+  MarketBreadthExchangeTotals,
+  MarketBreadthSummary,
+  MarketIndex,
+  MarketNewsItem,
+  SectorPerformance,
+  StockQuote,
+  StockSuggestion,
+} from '../shared/types';
+import {
+  displayAssetCode,
+  isMutualFundId,
+  MAJOR_INDEX_SECIDS,
+  makeMutualFundId,
+  normalizeAssetIdentifier,
+  toEastMoneySecId,
+  toTencentSymbol,
+  tryGetIndexSecId,
+} from '../shared/domain/assetIdentifier';
+import { calculateBreadthFromExchangeTotals } from '../shared/domain/marketBreadth';
+import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
+import { DiagnosticLogger } from './logger';
+import { SingleFlight } from './singleFlight';
+import { StorageService } from './storageService';
+
+const KLINE_PERIOD_MAP: Record<Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>, number> = {
+  day: 101,
+  week: 102,
+  month: 103,
+  min5: 5,
+  min15: 15,
+  min30: 30,
+  min60: 60,
+};
+
+const ADJUST_MODE_MAP: Record<AdjustMode, number> = {
+  none: 0,
+  qfq: 1,
+  hfq: 2,
+};
+
+interface RssFeedDef {
+  url: string;
+  source: string;
+  isInternational: boolean;
+  category: string;
+  isFinancial: boolean;
+}
+
+const RSS_FEEDS: ReadonlyArray<RssFeedDef> = [
+  {
+    url: 'https://www.chinanews.com.cn/rss/finance.xml',
+    source: '中新网·财经',
+    isInternational: false,
+    category: '财经',
+    isFinancial: true,
+  },
+  {
+    url: 'https://www.chinanews.com.cn/rss/scroll-news.xml',
+    source: '中新网·滚动',
+    isInternational: false,
+    category: '综合',
+    isFinancial: false,
+  },
+  {
+    url: 'https://www.chinanews.com.cn/rss/china.xml',
+    source: '中新网·国内',
+    isInternational: false,
+    category: '时政',
+    isFinancial: false,
+  },
+  {
+    url: 'https://www.chinanews.com.cn/rss/world.xml',
+    source: '中新网·国际',
+    isInternational: true,
+    category: '国际',
+    isFinancial: false,
+  },
+  {
+    url: 'https://www.chinanews.com.cn/rss/importnews.xml',
+    source: '中新网·要闻',
+    isInternational: false,
+    category: '时政',
+    isFinancial: false,
+  },
+  {
+    url: 'https://www.zaobao.com.sg/rss/realtime.xml',
+    source: '联合早报·实时',
+    isInternational: true,
+    category: '国际',
+    isFinancial: false,
+  },
+  {
+    url: 'https://feeds.bbci.co.uk/zhongwen/simp/rss.xml',
+    source: 'BBC中文',
+    isInternational: true,
+    category: '国际',
+    isFinancial: false,
+  },
+];
+
+function num(value: unknown, fallback = 0): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : fallback;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === '-') return fallback;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+  return fallback;
+}
+
+function nullableNum(value: unknown): number | null {
+  if (value === null || value === undefined || value === '' || value === '-') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function str(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value).trim();
+}
+
+function stripHtml(raw: string): string {
+  return raw
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isInternationalStory(title: string, summary: string): boolean {
+  const text = `${title} ${summary}`;
+  const markers = [
+    '美股',
+    '纳斯达克',
+    '标普',
+    '道指',
+    '美联储',
+    '美国',
+    '欧洲',
+    '欧股',
+    '港股',
+    '日经',
+    '日本',
+    '韩国',
+    '英国',
+    '德国',
+    '法国',
+    '俄罗斯',
+    '乌克兰',
+    '中东',
+    '国际',
+    '全球',
+    'IMF',
+    'WTO',
+    'Fed',
+  ];
+  return markers.some((m) => text.toLowerCase().includes(m.toLowerCase()));
+}
+
+export function parseTencentQuotes(text: string): Array<{ symbol: string; fields: string[] }> {
+  const rows: Array<{ symbol: string; fields: string[] }> = [];
+  for (const line of text.split(';')) {
+    const marker = line.indexOf('="');
+    const symStart = line.indexOf('v_');
+    if (marker <= 2 || symStart < 0 || symStart + 2 >= marker) continue;
+    const symbol = line.slice(symStart + 2, marker).trim();
+    const payload = line.slice(marker + 2).trim().replace(/"$/, '');
+    if (!payload) continue;
+    rows.push({ symbol, fields: payload.split('~') });
+  }
+  return rows;
+}
+
+export function parseRssItems(xml: string, feed: RssFeedDef): MarketNewsItem[] {
+  const items: MarketNewsItem[] = [];
+  const itemMatches = xml.matchAll(/<item\b[\s\S]*?<\/item>/gi);
+  for (const match of itemMatches) {
+    const block = match[0];
+    const readTag = (tag: string): string => {
+      const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+      return m ? stripHtml(m[1]) : '';
+    };
+    const title = readTag('title');
+    if (!title) continue;
+    const link = readTag('link') || feed.url;
+    const summary = readTag('description').slice(0, 220);
+    const pubRaw = readTag('pubDate') || readTag('dc:date');
+    const parsedDate = pubRaw ? new Date(pubRaw) : new Date();
+    const publishedAt = Number.isNaN(parsedDate.getTime())
+      ? new Date().toISOString()
+      : parsedDate.toISOString();
+    items.push({
+      id: `rss:${feed.source}:${title.slice(0, 48)}`,
+      title,
+      summary,
+      source: feed.source,
+      publishedAt,
+      url: /^https?:\/\//i.test(link) ? link : feed.url,
+      isInternational: feed.isInternational || isInternationalStory(title, summary),
+      isFinancial: feed.isFinancial,
+      category: feed.category,
+    });
+    if (items.length >= 16) break;
+  }
+  return items;
+}
+
+export function parseTongHuaShunSectors(html: string): SectorPerformance[] {
+  const rows: SectorPerformance[] = [];
+  const trMatches = html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi);
+  for (const tr of trMatches) {
+    const tds = Array.from(tr[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)).map((m) =>
+      stripHtml(m[1]),
+    );
+    if (tds.length < 8) continue;
+    const name = tds[1];
+    if (!name || name === '板块') continue;
+    const changePercent = num(tds[2].replace('%', ''), NaN);
+    if (!Number.isFinite(changePercent)) continue;
+    const turnoverYi = num(tds[3], 0);
+    const netInflowYi = num(tds[4], 0);
+    const rising = Math.round(num(tds[5], 0));
+    const falling = Math.round(num(tds[6], 0));
+    const repStock = tds[8] ?? '';
+    rows.push({
+      code: `ths:${name}`,
+      name,
+      changePercent,
+      netInflow: netInflowYi * 1e8,
+      risingCount: rising,
+      fallingCount: falling,
+      flatCount: 0,
+      turnoverAmount: turnoverYi * 1e8,
+      netInflowRatio: turnoverYi > 0 ? (netInflowYi / turnoverYi) * 100 : 0,
+      representativeStock: repStock,
+      representativeStockChangePercent: 0,
+      dataSource: 'tonghuashun',
+      flowScope: 'net-flow',
+    });
+  }
+  return rows;
+}
+
+export class MarketDataService {
+  private readonly singleFlight = new SingleFlight();
+  private readonly mutualFundNames = new Map<string, string>();
+
+  constructor(
+    private readonly http: HttpClient,
+    private readonly storage: StorageService,
+    private readonly logger: DiagnosticLogger,
+  ) {}
+
+  private async getEastMoneyJson<T = Record<string, unknown>>(
+    url: string,
+    referer = 'https://quote.eastmoney.com/',
+    timeoutMs = 8000,
+  ): Promise<T> {
+    const variants = buildEastMoneyHostVariants(url);
+    let lastError: unknown;
+    for (const candidate of variants) {
+      try {
+        return await this.http.getJson<T>(candidate, { referer, timeoutMs });
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('EastMoney gateway unavailable');
+  }
+
+  private extractDiff(root: unknown): Record<string, unknown>[] {
+    if (!root || typeof root !== 'object') return [];
+    const data = (root as Record<string, unknown>).data as Record<string, unknown> | undefined;
+    if (!data || !data.diff) return [];
+    if (Array.isArray(data.diff)) {
+      return data.diff.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'));
+    }
+    if (typeof data.diff === 'object') {
+      return Object.values(data.diff as Record<string, unknown>).filter(
+        (x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'),
+      );
+    }
+    return [];
+  }
+
+  // =========================================================================
+  // 1. Market Overview (Indices, Breadth, Sectors)
+  // =========================================================================
+
+  async getMarketIndices(forceRefresh = false): Promise<DatasetResult<MarketIndex[]>> {
+    const cached = this.storage.getMarketCache().indices;
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 12_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run('market:indices', async () => {
+      const started = Date.now();
+      try {
+        const secIds = MAJOR_INDEX_SECIDS.map((x) => x.secId).join(',');
+        const url =
+          `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secIds}` +
+          '&fields=f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18';
+        const doc = await this.getEastMoneyJson(url);
+        const rows = this.extractDiff(doc);
+        const indices: MarketIndex[] = rows
+          .map((item) => {
+            const code = str(item.f12);
+            const market = str(item.f13);
+            const matched = MAJOR_INDEX_SECIDS.find((m) => m.code === code);
+            const secId = matched?.secId ?? (market ? `${market}.${code}` : `1.${code}`);
+            return {
+              code,
+              secId,
+              name: str(item.f14) || matched?.fallbackName || code,
+              price: num(item.f2),
+              change: num(item.f4),
+              changePercent: num(item.f3),
+              open: num(item.f17),
+              high: num(item.f15),
+              low: num(item.f16),
+              previousClose: num(item.f18),
+              volume: num(item.f5),
+              amount: num(item.f6),
+            };
+          })
+          .filter((x) => x.code && x.price > 0);
+
+        if (indices.length > 0) {
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.indices = { data: indices, source: 'eastmoney', observedAt };
+          });
+          this.logger.info('market.indices', `Fetched ${indices.length} indices`, Date.now() - started);
+          return { data: indices, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+        }
+        throw new Error('Empty EastMoney indices payload');
+      } catch (primaryErr) {
+        // Fallback to Tencent qt.gtimg.cn
+        try {
+          const tencent = await this.fetchTencentIndices();
+          if (tencent.length > 0) {
+            const observedAt = new Date().toISOString();
+            this.storage.updateMarketCache((c) => {
+              c.indices = { data: tencent, source: 'tencent', observedAt };
+            });
+            this.logger.warn('market.indices', `EastMoney failed, Tencent fallback ok (${tencent.length})`);
+            return { data: tencent, meta: { freshness: 'live', source: 'tencent', observedAt } };
+          }
+        } catch {
+          // Proceed to cache fallback
+        }
+
+        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        this.logger.warn('market.indices', `All sources failed: ${msg}`);
+        if (cached && cached.data.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: [],
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  private async fetchTencentIndices(): Promise<MarketIndex[]> {
+    const symbols = MAJOR_INDEX_SECIDS.map((m) => toTencentSymbol(m.secId)).join(',');
+    const text = await this.http.getText(`https://qt.gtimg.cn/q=${symbols}`, {
+      referer: 'https://gu.qq.com/',
+      encoding: 'gbk',
+      timeoutMs: 7000,
+    });
+    const out: MarketIndex[] = [];
+    for (const row of parseTencentQuotes(text)) {
+      const f = row.fields;
+      if (f.length < 35 || !f[2]) continue;
+      const price = num(f[3]);
+      const prev = num(f[4]);
+      if (price <= 0 || prev <= 0) continue;
+      const code = f[2];
+      const matched = MAJOR_INDEX_SECIDS.find((m) => m.code === code);
+      out.push({
+        code,
+        secId: matched?.secId ?? (row.symbol.startsWith('sh') ? `1.${code}` : `0.${code}`),
+        name: f[1] || matched?.fallbackName || code,
+        price,
+        change: num(f[31]),
+        changePercent: num(f[32]),
+        open: num(f[5]),
+        high: num(f[33]),
+        low: num(f[34]),
+        previousClose: prev,
+        volume: num(f[36]),
+        amount: num(f[37]) * 10_000,
+      });
+    }
+    return out;
+  }
+
+  async getMarketBreadth(forceRefresh = false): Promise<DatasetResult<MarketBreadthSummary | null>> {
+    const cached = this.storage.getMarketCache().breadth;
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 20_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run('market:breadth', async () => {
+      try {
+        const breadthUrl =
+          'https://push2.eastmoney.com/api/qt/ulist.np/get' +
+          '?fltt=2&invt=2&fields=f12,f14,f104,f105,f106&secids=1.000002,0.399107,0.899050';
+        const doc = await this.getEastMoneyJson(breadthUrl);
+        const expected = new Set(['000002', '399107', '899050']);
+        const exchanges: MarketBreadthExchangeTotals[] = [];
+        for (const item of this.extractDiff(doc)) {
+          const code = str(item.f12);
+          if (!expected.has(code)) continue;
+          const rising = nullableNum(item.f104);
+          const falling = nullableNum(item.f105);
+          const flat = nullableNum(item.f106);
+          if (rising === null || falling === null || flat === null) continue;
+          if (rising + falling + flat <= 0) continue;
+          exchanges.push({
+            code,
+            risingCount: Math.round(rising),
+            fallingCount: Math.round(falling),
+            flatCount: Math.round(flat),
+          });
+        }
+
+        if (exchanges.length === 0) {
+          throw new Error('Empty market breadth payload');
+        }
+
+        const shanghaiDate = new Date(Date.now() + 8 * 3600_000)
+          .toISOString()
+          .slice(0, 10)
+          .replace(/-/g, '');
+        const [limitUp, limitDown] = await Promise.all([
+          this.fetchLimitPoolCount('getTopicZTPool', shanghaiDate),
+          this.fetchLimitPoolCount('getTopicDTPool', shanghaiDate),
+        ]);
+
+        const source =
+          limitUp !== null && limitDown !== null
+            ? 'eastmoney-exchange-breadth'
+            : 'eastmoney-exchange-breadth-partial';
+        const observedAt = new Date().toISOString();
+        const summary = calculateBreadthFromExchangeTotals(
+          exchanges,
+          limitUp ?? 0,
+          limitDown ?? 0,
+          source,
+          observedAt,
+        );
+
+        if (summary.coveredCount > 0) {
+          this.storage.updateMarketCache((c) => {
+            c.breadth = { data: summary, source, observedAt };
+          });
+          return { data: summary, meta: { freshness: 'live', source, observedAt } };
+        }
+        throw new Error('Zero covered stocks in breadth summary');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cached) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: null,
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  private async fetchLimitPoolCount(endpoint: string, yyyymmdd: string): Promise<number | null> {
+    try {
+      const url =
+        `https://push2ex.eastmoney.com/${endpoint}` +
+        `?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fund%3Aasc&date=${yyyymmdd}`;
+      const doc = await this.http.getJson<Record<string, unknown>>(url, {
+        referer: 'https://quote.eastmoney.com/',
+        timeoutMs: 6000,
+      });
+      const data = doc.data as Record<string, unknown> | undefined;
+      const tc = data ? nullableNum(data.tc) : null;
+      return tc !== null && tc >= 0 ? Math.round(tc) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getSectorPerformances(forceRefresh = false): Promise<DatasetResult<SectorPerformance[]>> {
+    const cached = this.storage.getMarketCache().sectors;
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 30_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run('market:sectors', async () => {
+      try {
+        const url =
+          'https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=100&po=1&np=1&fltt=2&invt=2&fid=f3' +
+          '&fs=m:90+s:4&fields=f12,f14,f3,f6,f62,f184,f104,f105,f106,f204,f205';
+        const doc = await this.getEastMoneyJson(url, 'https://quote.eastmoney.com/center/boardlist.html');
+        const rows = this.extractDiff(doc)
+          .map((item): SectorPerformance => ({
+            code: str(item.f12),
+            name: str(item.f14),
+            changePercent: num(item.f3),
+            netInflow: num(item.f62),
+            risingCount: Math.round(num(item.f104)),
+            fallingCount: Math.round(num(item.f105)),
+            flatCount: Math.round(num(item.f106)),
+            turnoverAmount: num(item.f6),
+            netInflowRatio: num(item.f184),
+            representativeStock: str(item.f204),
+            representativeStockChangePercent: 0,
+            dataSource: 'eastmoney',
+            flowScope: 'main-force',
+          }))
+          .filter((item) => item.code && item.name);
+
+        if (rows.length > 0) {
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.sectors = { data: rows, source: 'eastmoney', observedAt };
+          });
+          return { data: rows, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+        }
+        throw new Error('Empty EastMoney sectors payload');
+      } catch (primaryErr) {
+        try {
+          const html = await this.http.getText('https://q.10jqka.com.cn/thshy/', {
+            referer: 'https://q.10jqka.com.cn/thshy/',
+            encoding: 'gbk',
+            timeoutMs: 8000,
+          });
+          const fallback = parseTongHuaShunSectors(html);
+          if (fallback.length > 0) {
+            const observedAt = new Date().toISOString();
+            this.storage.updateMarketCache((c) => {
+              c.sectors = { data: fallback, source: 'tonghuashun', observedAt };
+            });
+            return { data: fallback, meta: { freshness: 'live', source: 'tonghuashun', observedAt } };
+          }
+        } catch {
+          // Fall through to cache
+        }
+
+        const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        if (cached && cached.data.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: [],
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  // =========================================================================
+  // 2. Quotes (Securities + Mutual Funds) & Search
+  // =========================================================================
+
+  async getQuotes(codes: string[], forceRefresh = false): Promise<DatasetResult<StockQuote[]>> {
+    const normalized = Array.from(
+      new Set(codes.map((c) => normalizeAssetIdentifier(c)).filter((c): c is string => Boolean(c))),
+    );
+    if (normalized.length === 0) {
+      return {
+        data: [],
+        meta: { freshness: 'live', source: 'none', observedAt: new Date().toISOString() },
+      };
+    }
+
+    const cacheMap = this.storage.getMarketCache().quotes ?? {};
+    const nowMs = Date.now();
+    if (!forceRefresh) {
+      const allFresh = normalized.every(
+        (code) => cacheMap[code] && nowMs - Date.parse(cacheMap[code].observedAt) < 12_000,
+      );
+      if (allFresh) {
+        return {
+          data: normalized.map((c) => cacheMap[c].quote),
+          meta: {
+            freshness: 'cached',
+            source: 'cache',
+            observedAt: cacheMap[normalized[0]].observedAt,
+          },
+        };
+      }
+    }
+
+    const key = `quotes:${normalized.slice().sort().join(',')}`;
+    return this.singleFlight.run(key, async () => {
+      const securities = normalized.filter((c) => !isMutualFundId(c));
+      const funds = normalized.filter((c) => isMutualFundId(c));
+
+      const results = new Map<string, StockQuote>();
+      let sourceLabel = 'eastmoney';
+      let lastErr = '';
+
+      if (securities.length > 0) {
+        try {
+          const secQuotes = await this.fetchSecurityQuotes(securities);
+          for (const q of secQuotes) results.set(q.code, q);
+        } catch (err) {
+          lastErr = err instanceof Error ? err.message : String(err);
+          this.logger.warn('market.quotes', `Security quote batch failed: ${lastErr}`);
+        }
+      }
+
+      if (funds.length > 0) {
+        const fundQuotes = await Promise.all(
+          funds.map((id) => this.fetchMutualFundQuote(id).catch(() => null)),
+        );
+        for (const q of fundQuotes) {
+          if (q) results.set(q.code, q);
+        }
+      }
+
+      const observedAt = new Date().toISOString();
+      if (results.size > 0) {
+        this.storage.updateMarketCache((c) => {
+          c.quotes = c.quotes ?? {};
+          for (const [code, quote] of results.entries()) {
+            c.quotes[code] = { quote, observedAt };
+            if (quote.source) sourceLabel = quote.source;
+          }
+        });
+      }
+
+      const finalQuotes: StockQuote[] = [];
+      let usedStale = false;
+      for (const code of normalized) {
+        const fresh = results.get(code);
+        if (fresh) {
+          finalQuotes.push(fresh);
+        } else if (cacheMap[code]) {
+          finalQuotes.push(cacheMap[code].quote);
+          usedStale = true;
+        }
+      }
+
+      return {
+        data: finalQuotes,
+        meta: {
+          freshness: results.size > 0 ? (usedStale ? 'cached' : 'live') : finalQuotes.length > 0 ? 'stale' : 'empty',
+          source: sourceLabel,
+          observedAt,
+          error: lastErr || undefined,
+        },
+      };
+    });
+  }
+
+  private async fetchSecurityQuotes(codes: string[]): Promise<StockQuote[]> {
+    try {
+      const secIds = codes.map((c) => toEastMoneySecId(c)).join(',');
+      const url =
+        `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secIds}` +
+        '&fields=f12,f14,f2,f3,f4,f5,f6,f7,f8,f9,f10,f15,f16,f17,f18,f20,f21,f23';
+      const doc = await this.getEastMoneyJson(url);
+      const nowIso = new Date().toISOString();
+      const quotes: StockQuote[] = this.extractDiff(doc)
+        .map((item): StockQuote => ({
+          code: str(item.f12),
+          name: str(item.f14),
+          price: num(item.f2),
+          change: num(item.f4),
+          changePercent: num(item.f3),
+          open: num(item.f17),
+          high: num(item.f15),
+          low: num(item.f16),
+          previousClose: num(item.f18),
+          volume: num(item.f5),
+          amount: num(item.f6),
+          valueKind: 'market',
+          observedAt: nowIso,
+          source: 'eastmoney',
+          peRatio: nullableNum(item.f9),
+          pbRatio: nullableNum(item.f23),
+          turnoverRate: nullableNum(item.f8),
+          volumeRatio: nullableNum(item.f10),
+          amplitude: nullableNum(item.f7),
+          totalMarketCap: nullableNum(item.f20),
+          floatMarketCap: nullableNum(item.f21),
+        }))
+        .filter((q) => q.code && q.name && q.price > 0);
+      if (quotes.length > 0) return quotes;
+    } catch {
+      // Fall through to Tencent
+    }
+
+    const symbols = codes.map((c) => toTencentSymbol(c)).join(',');
+    const text = await this.http.getText(`https://qt.gtimg.cn/q=${symbols}`, {
+      referer: 'https://gu.qq.com/',
+      encoding: 'gbk',
+      timeoutMs: 7000,
+    });
+    const wanted = new Set(codes);
+    const nowIso = new Date().toISOString();
+    const out: StockQuote[] = [];
+    for (const row of parseTencentQuotes(text)) {
+      const f = row.fields;
+      if (f.length < 35 || !wanted.has(f[2])) continue;
+      const price = num(f[3]);
+      const prev = num(f[4]);
+      if (price <= 0) continue;
+      out.push({
+        code: f[2],
+        name: f[1],
+        price,
+        change: num(f[31]),
+        changePercent: num(f[32]),
+        open: num(f[5]),
+        high: num(f[33]),
+        low: num(f[34]),
+        previousClose: prev,
+        volume: num(f[36]),
+        amount: num(f[37]) * 10_000,
+        valueKind: 'market',
+        observedAt: nowIso,
+        source: 'tencent',
+        peRatio: nullableNum(f[39]),
+        pbRatio: nullableNum(f[46]),
+        turnoverRate: nullableNum(f[38]),
+        volumeRatio: nullableNum(f[49]),
+        amplitude: nullableNum(f[43]),
+        totalMarketCap: nullableNum(f[45]) !== null ? num(f[45]) * 1e8 : null,
+        floatMarketCap: nullableNum(f[44]) !== null ? num(f[44]) * 1e8 : null,
+      });
+    }
+    return out;
+  }
+
+  private async fetchMutualFundQuote(identifier: string): Promise<StockQuote | null> {
+    const code = displayAssetCode(identifier);
+    const estimate = await this.tryFetchFundEstimate(identifier, code);
+    if (estimate) {
+      const prev =
+        estimate.estimatedChangePercent > -100
+          ? estimate.estimatedNav / (1 + estimate.estimatedChangePercent / 100)
+          : 0;
+      return {
+        code: identifier,
+        name: estimate.name,
+        price: estimate.estimatedNav,
+        change: prev > 0 ? estimate.estimatedNav - prev : 0,
+        changePercent: estimate.estimatedChangePercent,
+        open: 0,
+        high: 0,
+        low: 0,
+        previousClose: prev,
+        volume: 0,
+        amount: 0,
+        valueKind: 'fund-estimate',
+        valueDate: estimate.tradingDate,
+        observedAt: estimate.observedAtUtc,
+        source: estimate.source,
+        peRatio: null,
+        pbRatio: null,
+        turnoverRate: null,
+        volumeRatio: null,
+        amplitude: null,
+        totalMarketCap: null,
+        floatMarketCap: null,
+      };
+    }
+
+    const confirmed = await this.tryFetchFundConfirmedNav(identifier, code);
+    if (!confirmed) return null;
+    const pct = confirmed.dailyChangePercent ?? 0;
+    const prev = pct > -100 ? confirmed.unitNav / (1 + pct / 100) : 0;
+    return {
+      code: identifier,
+      name: confirmed.name,
+      price: confirmed.unitNav,
+      change: prev > 0 ? confirmed.unitNav - prev : 0,
+      changePercent: pct,
+      open: 0,
+      high: 0,
+      low: 0,
+      previousClose: prev,
+      volume: 0,
+      amount: 0,
+      valueKind: 'fund-confirmed-nav',
+      valueDate: confirmed.navDate,
+      observedAt: confirmed.observedAtUtc,
+      source: confirmed.source,
+      peRatio: null,
+      pbRatio: null,
+      turnoverRate: null,
+      volumeRatio: null,
+      amplitude: null,
+      totalMarketCap: null,
+      floatMarketCap: null,
+    };
+  }
+
+  private async getMutualFundName(code: string): Promise<string> {
+    const cached = this.mutualFundNames.get(code);
+    if (cached) return cached;
+    try {
+      const doc = await this.http.getJson<Record<string, unknown>>(
+        `https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx?m=1&key=${encodeURIComponent(code)}`,
+        { referer: 'https://fund.eastmoney.com/', timeoutMs: 6000 },
+      );
+      const datas = Array.isArray(doc.Datas) ? (doc.Datas as Record<string, unknown>[]) : [];
+      const found = datas.find((d) => str(d.CODE) === code) ?? datas[0];
+      const name = found ? str(found.NAME) : '';
+      if (name) {
+        this.mutualFundNames.set(code, name);
+        return name;
+      }
+    } catch {
+      // Ignore
+    }
+    return code;
+  }
+
+  private async tryFetchFundEstimate(
+    identifier: string,
+    code: string,
+  ): Promise<FundEstimateSnapshot | null> {
+    // 1. TiantianFunds valuation detail
+    try {
+      const url = `https://fundcomapi.tiantianfunds.com/mm/fundTrade/FundValuationDetail?FCODE=${encodeURIComponent(code)}`;
+      const doc = await this.http.getJson<Record<string, unknown>>(url, {
+        referer: 'https://fund.eastmoney.com/',
+        timeoutMs: 6500,
+      });
+      const payload = typeof doc.data === 'string' ? JSON.parse(doc.data) : doc.data;
+      const exp = payload?.Expansion as Record<string, unknown> | undefined;
+      if (exp) {
+        const gz = num(exp.GZ);
+        const gszzl = nullableNum(exp.GSZZL);
+        if (gz > 0 && gszzl !== null) {
+          const name = str(exp.SHORTNAME) || (await this.getMutualFundName(code));
+          const tradingDate =
+            str(exp.GZTIME).slice(0, 10) || new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+          return {
+            identifier,
+            name,
+            estimatedNav: gz,
+            estimatedChangePercent: gszzl,
+            tradingDate,
+            observedAtUtc: new Date().toISOString(),
+            source: 'tiantianfunds.valuation',
+            endpoint: 'FundValuationDetail',
+          };
+        }
+      }
+    } catch {
+      // Fallback to EastMoney mobile endpoint
+    }
+
+    // 2. EastMoney FundMNFInfo
+    try {
+      const url =
+        'https://fundmobapi.eastmoney.com/FundMNewApi/FundMNFInfo' +
+        `?pageIndex=1&pageSize=1&plat=Android&appType=ttjj&product=EFund&Version=1&deviceid=findock&Fcodes=${encodeURIComponent(code)}`;
+      const doc = await this.http.getJson<Record<string, unknown>>(url, {
+        referer: 'https://fund.eastmoney.com/',
+        timeoutMs: 6500,
+      });
+      const datas = Array.isArray(doc.Datas) ? (doc.Datas as Record<string, unknown>[]) : [];
+      const item = datas[0];
+      if (item) {
+        const gsz = num(item.GSZ);
+        const gszzl = nullableNum(item.GSZZL);
+        if (gsz > 0 && gszzl !== null) {
+          const name = str(item.SHORTNAME) || (await this.getMutualFundName(code));
+          const tradingDate =
+            str(item.GZTIME).slice(0, 10) || new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+          return {
+            identifier,
+            name,
+            estimatedNav: gsz,
+            estimatedChangePercent: gszzl,
+            tradingDate,
+            observedAtUtc: new Date().toISOString(),
+            source: 'eastmoney.fund.estimate',
+            endpoint: 'FundMNFInfo',
+          };
+        }
+      }
+    } catch {
+      // Ignore
+    }
+
+    return null;
+  }
+
+  private async tryFetchFundConfirmedNav(
+    identifier: string,
+    code: string,
+  ): Promise<FundConfirmedNavSnapshot | null> {
+    try {
+      const url = `https://api.fund.eastmoney.com/f10/lsjz?fundCode=${encodeURIComponent(code)}&pageIndex=1&pageSize=2`;
+      const doc = await this.http.getJson<Record<string, unknown>>(url, {
+        referer: 'https://fundf10.eastmoney.com/',
+        timeoutMs: 7000,
+      });
+      const list = ((doc.Data as Record<string, unknown> | undefined)?.LSJZList ?? []) as Record<
+        string,
+        unknown
+      >[];
+      const latest = list[0];
+      if (!latest) return null;
+      const unitNav = num(latest.DWJZ);
+      const navDate = str(latest.FSRQ).slice(0, 10);
+      if (unitNav <= 0 || !navDate) return null;
+      const name = await this.getMutualFundName(code);
+      return {
+        identifier,
+        name,
+        unitNav,
+        cumulativeNav: nullableNum(latest.LJJZ),
+        dailyChangePercent: nullableNum(latest.JZZZL),
+        navDate,
+        observedAtUtc: new Date().toISOString(),
+        source: 'eastmoney.fund.nav',
+        endpoint: 'f10/lsjz',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async getFundDetail(identifier: string, forceRefresh = false): Promise<FundDetailBundle> {
+    const normalized = normalizeAssetIdentifier(identifier);
+    if (!normalized || !isMutualFundId(normalized)) {
+      throw new Error('无效的场外基金标识。');
+    }
+    const cached = this.storage.readFundDetailCache(normalized);
+    if (!forceRefresh && cached) {
+      const age = Date.now() - Date.parse(cached.confirmedNav.meta.observedAt || '1970-01-01');
+      if (age < 60_000) return cached;
+    }
+
+    return this.singleFlight.run(`fund:detail:${normalized}`, async () => {
+      const code = displayAssetCode(normalized);
+      const nowIso = new Date().toISOString();
+
+      const [estimateData, confirmedData, historyPoints, profileData] = await Promise.all([
+        this.tryFetchFundEstimate(normalized, code).catch(() => null),
+        this.tryFetchFundConfirmedNav(normalized, code).catch(() => null),
+        this.fetchFundNavHistory(code).catch(() => [] as FundNavPoint[]),
+        this.fetchFundProfile(normalized, code).catch(() => null),
+      ]);
+
+      const bundle: FundDetailBundle = {
+        identifier: normalized,
+        estimate: estimateData
+          ? {
+              data: estimateData,
+              meta: { freshness: 'live', source: estimateData.source, observedAt: nowIso },
+            }
+          : cached?.estimate.data
+            ? {
+                data: cached.estimate.data,
+                meta: { ...cached.estimate.meta, freshness: 'stale' },
+              }
+            : { data: null, meta: { freshness: 'empty', source: 'none', observedAt: nowIso } },
+        confirmedNav: confirmedData
+          ? {
+              data: confirmedData,
+              meta: { freshness: 'live', source: confirmedData.source, observedAt: nowIso },
+            }
+          : cached?.confirmedNav.data
+            ? {
+                data: cached.confirmedNav.data,
+                meta: { ...cached.confirmedNav.meta, freshness: 'stale' },
+              }
+            : { data: null, meta: { freshness: 'empty', source: 'none', observedAt: nowIso } },
+        history:
+          historyPoints.length > 0
+            ? {
+                data: historyPoints,
+                meta: { freshness: 'live', source: 'eastmoney.fund.nav', observedAt: nowIso },
+              }
+            : cached?.history.data?.length
+              ? {
+                  data: cached.history.data,
+                  meta: { ...cached.history.meta, freshness: 'stale' },
+                }
+              : { data: [], meta: { freshness: 'empty', source: 'none', observedAt: nowIso } },
+        profile: profileData
+          ? {
+              data: profileData,
+              meta: { freshness: 'live', source: profileData.source, observedAt: nowIso },
+            }
+          : cached?.profile.data
+            ? {
+                data: cached.profile.data,
+                meta: { ...cached.profile.meta, freshness: 'stale' },
+              }
+            : { data: null, meta: { freshness: 'empty', source: 'none', observedAt: nowIso } },
+      };
+
+      if (bundle.confirmedNav.data || bundle.history.data.length > 0 || bundle.profile.data) {
+        await this.storage.writeFundDetailCache(bundle).catch(() => {});
+      }
+      return bundle;
+    });
+  }
+
+  private async fetchFundNavHistory(code: string): Promise<FundNavPoint[]> {
+    // Primary: pingzhongdata/{code}.js delivers full historical confirmed unit NAV & cumulative NAV in one request
+    try {
+      const js = await this.http.getText(`https://fund.eastmoney.com/pingzhongdata/${encodeURIComponent(code)}.js`, {
+        referer: 'https://fund.eastmoney.com/',
+        timeoutMs: 10_000,
+      });
+      const nwMatch = js.match(/\bvar\s+Data_netWorthTrend\s*=\s*(\[[^;]*\])\s*;/);
+      if (nwMatch) {
+        const nwRows = JSON.parse(nwMatch[1]) as Array<{ x?: number; y?: number; equityReturn?: number }>;
+        const acMap = new Map<string, number>();
+        const acMatch = js.match(/\bvar\s+Data_ACWorthTrend\s*=\s*(\[[^;]*\])\s*;/);
+        if (acMatch) {
+          const acRows = JSON.parse(acMatch[1]) as Array<[number, number | null]>;
+          for (const row of acRows) {
+            if (Array.isArray(row) && typeof row[0] === 'number' && typeof row[1] === 'number' && row[1] > 0) {
+              const d = new Date(row[0] + 8 * 3600_000).toISOString().slice(0, 10);
+              acMap.set(d, row[1]);
+            }
+          }
+        }
+        const byDate = new Map<string, FundNavPoint>();
+        for (const row of nwRows.slice(-400)) {
+          if (typeof row.x !== 'number' || typeof row.y !== 'number' || row.y <= 0) continue;
+          const navDate = new Date(row.x + 8 * 3600_000).toISOString().slice(0, 10);
+          byDate.set(navDate, {
+            navDate,
+            unitNav: row.y,
+            cumulativeNav: acMap.get(navDate) ?? null,
+            dailyChangePercent:
+              typeof row.equityReturn === 'number' && Number.isFinite(row.equityReturn)
+                ? row.equityReturn
+                : null,
+          });
+        }
+        const sorted = Array.from(byDate.values()).sort((a, b) => a.navDate.localeCompare(b.navDate));
+        if (sorted.length > 0) return sorted;
+      }
+    } catch {
+      // Fallback to f10/lsjz paginated endpoint (EastMoney caps pageSize at 20)
+    }
+
+    const url = `https://api.fund.eastmoney.com/f10/lsjz?fundCode=${encodeURIComponent(code)}&pageIndex=1&pageSize=20`;
+    const doc = await this.http.getJson<Record<string, unknown>>(url, {
+      referer: 'https://fundf10.eastmoney.com/',
+      timeoutMs: 9000,
+    });
+    const list = ((doc.Data as Record<string, unknown> | undefined)?.LSJZList ?? []) as Record<
+      string,
+      unknown
+    >[];
+    const byDate = new Map<string, FundNavPoint>();
+    for (const entry of list) {
+      const navDate = str(entry.FSRQ).slice(0, 10);
+      const unitNav = num(entry.DWJZ);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(navDate) || unitNav <= 0) continue;
+      byDate.set(navDate, {
+        navDate,
+        unitNav,
+        cumulativeNav: nullableNum(entry.LJJZ),
+        dailyChangePercent: nullableNum(entry.JZZZL),
+      });
+    }
+    return Array.from(byDate.values()).sort((a, b) => a.navDate.localeCompare(b.navDate));
+  }
+
+  private async fetchFundProfile(identifier: string, code: string): Promise<FundProfile | null> {
+    try {
+      const url =
+        'https://fundmobapi.eastmoney.com/FundMNewApi/FundMNBasicInformation' +
+        `?plat=Android&appType=ttjj&product=EFund&Version=1&deviceid=findock&FCODE=${encodeURIComponent(code)}`;
+      const doc = await this.http.getJson<Record<string, unknown>>(url, {
+        referer: 'https://fund.eastmoney.com/',
+        timeoutMs: 7000,
+      });
+      const raw = (doc.Datas ?? doc.Data) as Record<string, unknown> | undefined;
+      if (!raw || typeof raw !== 'object') return null;
+      const name =
+        str(raw.SHORTNAME) || str(raw.FULLNAME) || str(raw.FUNDNAME) || (await this.getMutualFundName(code));
+      const managersRaw = str(raw.JJJL || raw.FUND_MANAGER || raw.FUND_MANAGER_NAME || raw.MANAGER);
+      const managers = managersRaw
+        ? Array.from(new Set(managersRaw.split(/[、,，;；/|]+/).map((s) => s.trim()).filter(Boolean)))
+        : [];
+      const scaleRaw = str(raw.ENDNAV || raw.NETASSET || raw.SCALE);
+      const parsedScale = scaleRaw ? Number(scaleRaw.replace(/[^\d.]/g, '')) : NaN;
+      const scaleYuan =
+        Number.isFinite(parsedScale) && parsedScale > 0
+          ? scaleRaw.includes('亿')
+            ? parsedScale * 1e8
+            : parsedScale
+          : null;
+      const riskRaw = str(raw.RISKLEVEL || raw.RISKLEVELDESC || raw.RISK);
+      const riskMap: Record<string, string> = {
+        '1': '低风险 (R1)',
+        '2': '中低风险 (R2)',
+        '3': '中风险 (R3)',
+        '4': '中高风险 (R4)',
+        '5': '高风险 (R5)',
+      };
+      return {
+        identifier,
+        name: name || code,
+        category: str(raw.FTYPE || raw.FUNDTYPE || raw.CATEGORYDESC || raw.TYPE) || null,
+        riskLevel: riskMap[riskRaw] || riskRaw || null,
+        company: str(raw.JJGS || raw.COMPANYNAME || raw.COMPANY) || null,
+        managers,
+        inceptionDate: str(raw.ESTABDATE || raw.ESTABLISHDATE).slice(0, 10) || null,
+        latestScaleYuan: scaleYuan,
+        benchmark: str(raw.BENCHMARK || raw.PERF_BENCHMARK) || null,
+        profileDate: str(raw.FSRQ || raw.PROFILEDATE).slice(0, 10) || null,
+        source: 'eastmoney.fund.profile',
+        endpoint: 'FundMNBasicInformation',
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async searchAssets(query: string): Promise<StockSuggestion[]> {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    const encoded = encodeURIComponent(trimmed);
+
+    const [secResults, fundResults] = await Promise.all([
+      this.http
+        .getJson<Record<string, unknown>>(
+          `https://searchapi.eastmoney.com/api/suggest/get?input=${encoded}&type=14&count=15`,
+          { referer: 'https://quote.eastmoney.com/', timeoutMs: 6000 },
+        )
+        .then((doc) => {
+          const table = doc.QuotationCodeTable as Record<string, unknown> | undefined;
+          const rows = Array.isArray(table?.Data) ? (table!.Data as Record<string, unknown>[]) : [];
+          const list: StockSuggestion[] = [];
+          for (const row of rows) {
+            const classify = str(row.Classify);
+            const secType = str(row.SecurityType);
+            const code = str(row.Code);
+            const name = str(row.Name);
+            const isListed =
+              classify === 'AStock' ||
+              (classify === 'Fund' && secType === '8') ||
+              (classify === 'NEEQ' && secType === '27');
+            if (!isListed || !normalizeAssetIdentifier(code) || !name) continue;
+            list.push({
+              identifier: code,
+              code,
+              name,
+              pinYin: str(row.PinYin),
+              marketName: str(row.SecurityTypeName) || 'A股',
+            });
+          }
+          return list;
+        })
+        .catch(() => [] as StockSuggestion[]),
+      this.http
+        .getJson<Record<string, unknown>>(
+          `https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx?m=1&key=${encoded}`,
+          { referer: 'https://fund.eastmoney.com/', timeoutMs: 6000 },
+        )
+        .then((doc) => {
+          const rows = Array.isArray(doc.Datas) ? (doc.Datas as Record<string, unknown>[]) : [];
+          const list: StockSuggestion[] = [];
+          for (const row of rows) {
+            if (str(row.CATEGORY) !== '700') continue;
+            const code = str(row.CODE);
+            const name = str(row.NAME);
+            if (!/^\d{6}$/.test(code) || !name) continue;
+            list.push({
+              identifier: makeMutualFundId(code),
+              code,
+              name,
+              pinYin: str(row.JP),
+              marketName: '场外基金',
+            });
+          }
+          return list;
+        })
+        .catch(() => [] as StockSuggestion[]),
+    ]);
+
+    const seen = new Set<string>();
+    const combined: StockSuggestion[] = [];
+    for (const item of [...secResults, ...fundResults]) {
+      if (!seen.has(item.identifier)) {
+        seen.add(item.identifier);
+        combined.push(item);
+      }
+    }
+    return combined
+      .sort((a, b) => Number(b.code === trimmed) - Number(a.code === trimmed))
+      .slice(0, 18);
+  }
+
+  // =========================================================================
+  // 3. Multi-Period K-Line Candles & Intraday / 5-Day Time-Share
+  // =========================================================================
+
+  async getCandles(params: {
+    code: string;
+    period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>;
+    adjust: AdjustMode;
+    count?: number;
+    forceRefresh?: boolean;
+  }): Promise<DatasetResult<Candle[]>> {
+    const isIndex = tryGetIndexSecId(params.code) !== null;
+    if (!isIndex && isMutualFundId(params.code)) {
+      return {
+        data: [],
+        meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString() },
+      };
+    }
+
+    const secId = toEastMoneySecId(params.code);
+    const klt = KLINE_PERIOD_MAP[params.period];
+    const fqt = isIndex ? 0 : ADJUST_MODE_MAP[params.adjust];
+    const limit = Math.max(60, Math.min(600, params.count ?? 360));
+    const cacheKey = `${secId}|${klt}|${fqt}`;
+
+    const cached = this.storage.getMarketCache().candles?.[cacheKey];
+    if (!params.forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 25_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run(`candles:${cacheKey}`, async () => {
+      try {
+        const url =
+          `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secId}` +
+          `&klt=${klt}&fqt=${fqt}&lmt=${limit}&end=20500101` +
+          '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61';
+        const doc = await this.getEastMoneyJson<Record<string, unknown>>(url);
+        const data = doc.data as Record<string, unknown> | undefined;
+        const rawLines = Array.isArray(data?.klines) ? (data!.klines as string[]) : [];
+        const candles: Candle[] = [];
+        for (const line of rawLines) {
+          if (typeof line !== 'string') continue;
+          const cols = line.split(',');
+          if (cols.length < 11) continue;
+          const open = num(cols[1]);
+          const close = num(cols[2]);
+          const high = num(cols[3]);
+          const low = num(cols[4]);
+          if (close <= 0 || high <= 0 || low <= 0) continue;
+          candles.push({
+            time: cols[0],
+            open,
+            close,
+            high,
+            low,
+            volume: num(cols[5]),
+            amount: num(cols[6]),
+            turnoverRate: num(cols[10]),
+          });
+        }
+
+        if (candles.length > 0) {
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.candles = c.candles ?? {};
+            const keys = Object.keys(c.candles);
+            if (keys.length > 36) {
+              delete c.candles[keys[0]];
+            }
+            c.candles[cacheKey] = { data: candles, source: 'eastmoney', observedAt };
+          });
+          return { data: candles, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+        }
+        throw new Error('Empty kline series');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cached && cached.data.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: [],
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  async getIntraday(params: {
+    code: string;
+    days: 1 | 5;
+    forceRefresh?: boolean;
+  }): Promise<DatasetResult<IntradaySeries>> {
+    const isIndex = tryGetIndexSecId(params.code) !== null;
+    if (!isIndex && isMutualFundId(params.code)) {
+      return {
+        data: { previousClose: 0, points: [] },
+        meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString() },
+      };
+    }
+
+    const secId = toEastMoneySecId(params.code);
+    const cacheKey = `${secId}|ndays=${params.days}`;
+    const cached = this.storage.getMarketCache().intraday?.[cacheKey];
+    if (!params.forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 12_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run(`intraday:${cacheKey}`, async () => {
+      try {
+        const url =
+          'https://push2his.eastmoney.com/api/qt/stock/trends2/get' +
+          `?secid=${secId}&ndays=${params.days}&iscr=0&iscca=0` +
+          '&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11&fields2=f51,f52,f53,f54,f55,f56,f57,f58';
+        const doc = await this.getEastMoneyJson<Record<string, unknown>>(url);
+        const data = doc.data as Record<string, unknown> | undefined;
+        const trends = Array.isArray(data?.trends) ? (data!.trends as string[]) : [];
+        const previousClose = num(data?.preClose);
+        const points: IntradayPoint[] = [];
+
+        for (const row of trends) {
+          if (typeof row !== 'string') continue;
+          const cols = row.split(',');
+          if (cols.length < 3) continue;
+          const price = num(cols[2]) || num(cols[1]);
+          if (price <= 0) continue;
+          const avg = cols.length > 7 && num(cols[7]) > 0 ? num(cols[7]) : price;
+          const change = previousClose > 0 ? price - previousClose : 0;
+          const changePercent = previousClose > 0 ? (change / previousClose) * 100 : 0;
+          points.push({
+            time: cols[0],
+            price,
+            change,
+            changePercent,
+            averagePrice: avg,
+            volume: cols.length > 5 ? num(cols[5]) : 0,
+            amount: cols.length > 6 ? num(cols[6]) : 0,
+          });
+        }
+
+        if (points.length > 0) {
+          const series: IntradaySeries = { previousClose, points };
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.intraday = c.intraday ?? {};
+            const keys = Object.keys(c.intraday);
+            if (keys.length > 24) {
+              delete c.intraday[keys[0]];
+            }
+            c.intraday[cacheKey] = { data: series, source: 'eastmoney', observedAt };
+          });
+          return { data: series, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+        }
+        throw new Error('Empty intraday series');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (cached && cached.data.points.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: { previousClose: 0, points: [] },
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  // =========================================================================
+  // 4. Real-Time News (EastMoney 7x24 + Finance + RSS)
+  // =========================================================================
+
+  async getNews(count = 45, forceRefresh = false): Promise<DatasetResult<MarketNewsItem[]>> {
+    const cached = this.storage.getMarketCache().news;
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 45_000) {
+      return {
+        data: cached.data.slice(0, count),
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run('market:news', async () => {
+      const [fastItems, financeItems, ...rssBuckets] = await Promise.all([
+        this.fetchEastMoneyFastNews(25).catch(() => [] as MarketNewsItem[]),
+        this.fetchEastMoneyFinanceNews(20).catch(() => [] as MarketNewsItem[]),
+        ...RSS_FEEDS.map((feed) =>
+          this.http
+            .getText(feed.url, { timeoutMs: 4500 })
+            .then((xml) => parseRssItems(xml, feed))
+            .catch(() => [] as MarketNewsItem[]),
+        ),
+      ]);
+
+      const merged: MarketNewsItem[] = [...fastItems, ...financeItems, ...rssBuckets.flat()];
+      const deduped = new Map<string, MarketNewsItem>();
+      for (const item of merged) {
+        const key = item.title.replace(/\s+/g, '').slice(0, 42);
+        if (!deduped.has(key)) {
+          deduped.set(key, item);
+        }
+      }
+
+      const sorted = Array.from(deduped.values())
+        .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+        .slice(0, Math.max(count, 60));
+
+      if (sorted.length > 0) {
+        const observedAt = new Date().toISOString();
+        this.storage.updateMarketCache((c) => {
+          c.news = { data: sorted, source: 'eastmoney+rss', observedAt };
+        });
+        return {
+          data: sorted.slice(0, count),
+          meta: { freshness: 'live', source: 'eastmoney+rss', observedAt },
+        };
+      }
+
+      if (cached && cached.data.length > 0) {
+        return {
+          data: cached.data.slice(0, count),
+          meta: {
+            freshness: 'stale',
+            source: cached.source,
+            observedAt: cached.observedAt,
+            error: '新闻源暂时不可达，已保留缓存',
+          },
+        };
+      }
+      return {
+        data: [],
+        meta: {
+          freshness: 'empty',
+          source: 'none',
+          observedAt: new Date().toISOString(),
+          error: '暂无可用实时消息',
+        },
+      };
+    });
+  }
+
+  private async fetchEastMoneyFastNews(count: number): Promise<MarketNewsItem[]> {
+    const url =
+      'https://np-weblist.eastmoney.com/comm/web/getFastNewsList' +
+      `?client=web&biz=web_724&fastColumn=102&sortEnd=&pageSize=${count}&req_trace=${Date.now()}`;
+    const doc = await this.http.getJson<Record<string, unknown>>(url, {
+      referer: 'https://kuaixun.eastmoney.com/',
+      timeoutMs: 7000,
+    });
+    const list = ((doc.data as Record<string, unknown> | undefined)?.fastNewsList ?? []) as Record<
+      string,
+      unknown
+    >[];
+    const out: MarketNewsItem[] = [];
+    for (const item of list) {
+      const code = str(item.code);
+      const title = str(item.title);
+      if (!title) continue;
+      const summary = str(item.summary);
+      const showTime = str(item.showTime);
+      const dt = showTime ? new Date(showTime.replace(' ', 'T') + '+08:00') : new Date();
+      out.push({
+        id: `fast:${code || title.slice(0, 24)}`,
+        title,
+        summary,
+        source: '东方财富 7×24',
+        publishedAt: Number.isNaN(dt.getTime()) ? new Date().toISOString() : dt.toISOString(),
+        url: code ? `https://finance.eastmoney.com/a/${code}.html` : 'https://kuaixun.eastmoney.com/',
+        isInternational: isInternationalStory(title, summary),
+        isFinancial: true,
+        category: '财经',
+      });
+    }
+    return out;
+  }
+
+  private async fetchEastMoneyFinanceNews(count: number): Promise<MarketNewsItem[]> {
+    const url =
+      'https://np-listapi.eastmoney.com/comm/web/getNewsByColumns' +
+      `?client=web&biz=web_news_col&column=350&pageSize=${count}&page=1&req_trace=${Date.now()}`;
+    const doc = await this.http.getJson<Record<string, unknown>>(url, {
+      referer: 'https://finance.eastmoney.com/',
+      timeoutMs: 7000,
+    });
+    const list = ((doc.data as Record<string, unknown> | undefined)?.list ?? []) as Record<
+      string,
+      unknown
+    >[];
+    const out: MarketNewsItem[] = [];
+    for (const item of list) {
+      const title = str(item.title);
+      if (!title) continue;
+      const summary = str(item.summary);
+      const showTime = str(item.showTime);
+      const dt = showTime ? new Date(showTime.replace(' ', 'T') + '+08:00') : new Date();
+      const link = str(item.uniqueUrl) || str(item.url) || 'https://finance.eastmoney.com/';
+      out.push({
+        id: `em:${str(item.code) || title.slice(0, 24)}`,
+        title,
+        summary,
+        source: str(item.mediaName) || '东方财富',
+        publishedAt: Number.isNaN(dt.getTime()) ? new Date().toISOString() : dt.toISOString(),
+        url: /^https?:\/\//i.test(link) ? link : 'https://finance.eastmoney.com/',
+        isInternational: isInternationalStory(title, summary),
+        isFinancial: true,
+        category: '财经',
+      });
+    }
+    return out;
+  }
+}

@@ -1,0 +1,563 @@
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type FontDensity = 'compact' | 'standard' | 'comfortable';
+export type AmountUnit = 'auto' | 'yuan' | 'wan';
+
+export type AppPage =
+  | 'overview'
+  | 'news'
+  | 'indices'
+  | 'index-analysis'
+  | 'security-analysis'
+  | 'watchlist'
+  | 'holdings'
+  | 'settings';
+
+export type ChartPeriodKey =
+  | 'intraday'
+  | 'fiveDay'
+  | 'day'
+  | 'week'
+  | 'month'
+  | 'min5'
+  | 'min15'
+  | 'min30'
+  | 'min60';
+
+export type AdjustMode = 'qfq' | 'none' | 'hfq';
+export type SubIndicatorKey = 'vol' | 'macd' | 'kdj' | 'rsi';
+
+export type QuoteValueKind = 'market' | 'fund-estimate' | 'fund-confirmed-nav';
+export type SectorFlowScope = 'unknown' | 'main-force' | 'net-flow';
+export type DatasetFreshness = 'live' | 'cached' | 'stale' | 'empty';
+
+export interface DatasetMeta {
+  freshness: DatasetFreshness;
+  source: string;
+  observedAt: string;
+  error?: string;
+}
+
+export interface DatasetResult<T> {
+  data: T;
+  meta: DatasetMeta;
+}
+
+export interface MarketIndex {
+  code: string;
+  secId: string;
+  name: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  open: number;
+  high: number;
+  low: number;
+  previousClose: number;
+  volume: number;
+  amount: number;
+}
+
+export interface StockQuote {
+  code: string;
+  name: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  open: number;
+  high: number;
+  low: number;
+  previousClose: number;
+  volume: number;
+  amount: number;
+  valueKind: QuoteValueKind;
+  valueDate?: string;
+  observedAt?: string;
+  source: string;
+  peRatio: number | null;
+  pbRatio: number | null;
+  turnoverRate: number | null;
+  volumeRatio: number | null;
+  amplitude: number | null;
+  totalMarketCap: number | null;
+  floatMarketCap: number | null;
+}
+
+export interface MarketBreadthExchangeTotals {
+  code: string;
+  risingCount: number;
+  fallingCount: number;
+  flatCount: number;
+}
+
+export interface MarketBreadthQuote {
+  code: string;
+  price: number;
+  changePercent: number;
+  limitUpPrice: number;
+  limitDownPrice: number;
+}
+
+export interface MarketBreadthSummary {
+  risingCount: number;
+  fallingCount: number;
+  flatCount: number;
+  limitUpCount: number;
+  limitDownCount: number;
+  coveredCount: number;
+  source: string;
+  observedAtUtc: string | null;
+}
+
+export interface SectorPerformance {
+  code: string;
+  name: string;
+  changePercent: number;
+  netInflow: number;
+  risingCount: number;
+  fallingCount: number;
+  flatCount: number;
+  turnoverAmount: number;
+  netInflowRatio: number;
+  representativeStock: string;
+  representativeStockChangePercent: number;
+  dataSource: string;
+  flowScope: SectorFlowScope;
+}
+
+export interface Candle {
+  time: string; // YYYY-MM-DD or YYYY-MM-DD HH:mm
+  open: number;
+  close: number;
+  high: number;
+  low: number;
+  volume: number;
+  amount: number;
+  turnoverRate: number;
+}
+
+export interface IntradayPoint {
+  time: string; // YYYY-MM-DD HH:mm
+  price: number;
+  change: number;
+  changePercent: number;
+  averagePrice: number;
+  volume: number;
+  amount: number;
+}
+
+export interface IntradaySeries {
+  previousClose: number;
+  points: IntradayPoint[];
+}
+
+export interface MarketNewsItem {
+  id: string;
+  title: string;
+  summary: string;
+  source: string;
+  publishedAt: string; // ISO string
+  url: string;
+  isInternational: boolean;
+  isFinancial: boolean;
+  category: string;
+}
+
+export interface StockSuggestion {
+  identifier: string;
+  code: string;
+  name: string;
+  pinYin: string;
+  marketName: string;
+}
+
+export interface HoldingRecord {
+  code: string; // normalized 6-digit or fund:XXXXXX
+  quantity: number;
+  holdingAmount: number;
+  isTrayPinned?: boolean;
+}
+
+export interface FundEstimateSnapshot {
+  identifier: string;
+  name: string;
+  estimatedNav: number;
+  estimatedChangePercent: number;
+  tradingDate: string;
+  observedAtUtc: string;
+  source: string;
+  endpoint?: string;
+}
+
+export interface FundConfirmedNavSnapshot {
+  identifier: string;
+  name: string;
+  unitNav: number;
+  cumulativeNav: number | null;
+  dailyChangePercent: number | null;
+  navDate: string;
+  observedAtUtc: string;
+  source: string;
+  endpoint?: string;
+}
+
+export interface FundNavPoint {
+  navDate: string; // YYYY-MM-DD
+  unitNav: number;
+  cumulativeNav: number | null;
+  dailyChangePercent: number | null;
+}
+
+export interface FundProfile {
+  identifier: string;
+  name: string;
+  category: string | null;
+  riskLevel: string | null;
+  company: string | null;
+  managers: string[];
+  inceptionDate: string | null;
+  latestScaleYuan: number | null;
+  benchmark: string | null;
+  profileDate: string | null;
+  source: string;
+  endpoint?: string;
+}
+
+export type FundHistoryRange = '1m' | '3m' | '6m' | '1y';
+
+export interface FundDetailBundle {
+  identifier: string;
+  estimate: DatasetResult<FundEstimateSnapshot | null>;
+  confirmedNav: DatasetResult<FundConfirmedNavSnapshot | null>;
+  history: DatasetResult<FundNavPoint[]>;
+  profile: DatasetResult<FundProfile | null>;
+}
+
+// ==========================================================================
+// Index & Security Log-Regression Channel Analysis
+// ==========================================================================
+
+export type IndexSeriesKind = 'price' | 'total-return';
+export type IndexUpdateCadence = 'intraday' | 'end-of-day';
+export type IndexAnalysisPeriod = 'day' | 'week' | 'month';
+export type IndexAnalysisRange = 'all' | '5y' | '3y' | '1y' | '1m' | 'custom';
+
+export interface IndexDataRoute {
+  provider: 'csindex.daily' | 'eastmoney.daily' | 'eastmoney.quote';
+  market: number | null;
+  code: string;
+  volumeMultiplier: number | null;
+  amountMultiplier: number | null;
+}
+
+export interface IndexInstrumentDefinition {
+  id: string;
+  code: string;
+  nameZh: string;
+  nameEn: string;
+  kind: IndexSeriesKind;
+  cadence: IndexUpdateCadence;
+  defaultStart: string; // YYYY-MM-DD
+  currency: string;
+  authority: string;
+  identitySource: string;
+  aliases: string[];
+  historyRoute: IndexDataRoute | null;
+  latestRoute: IndexDataRoute | null;
+  calendarInstrumentId: string | null;
+}
+
+export interface IndexSeriesPoint {
+  date: string; // YYYY-MM-DD
+  close: number;
+  open?: number | null;
+  high?: number | null;
+  low?: number | null;
+  volume?: number | null;
+  amount?: number | null;
+  isPartial?: boolean;
+}
+
+export interface IndexSeriesSnapshot {
+  instrumentId: string;
+  points: IndexSeriesPoint[];
+  source: string;
+  observedAtUtc: string;
+  dataThrough: string;
+  schemaVersion: number;
+  isCalendarVerified: boolean;
+}
+
+export interface RegressionChannelPoint {
+  date: string;
+  actual: number;
+  middle: number;
+  upper: number;
+  lower: number;
+}
+
+export interface RegressionPosition {
+  deviation: number;
+  zScore: number | null;
+  channelPosition: number | null;
+  upperDistance: number;
+  lowerDistance: number;
+}
+
+export interface LogRegressionResult {
+  isAvailable: boolean;
+  failureCode: string | null;
+  slope: number;
+  intercept: number;
+  sigma: number;
+  annualizedReturn: number;
+  monthlyReturn: number | null;
+  weeklyReturn: number | null;
+  points: RegressionChannelPoint[];
+  latest: RegressionPosition | null;
+}
+
+export type IndexChannelZone =
+  | 'unavailable'
+  | 'below-lower'
+  | 'near-lower'
+  | 'inside'
+  | 'near-upper'
+  | 'above-upper';
+
+export type SecurityAnalysisMarket = 'Shanghai' | 'Shenzhen' | 'Beijing' | 'OffExchange';
+export type SecurityAnalysisKind = 'Stock' | 'ListedFund' | 'UnitNav';
+
+export interface SecurityAnalysisAsset {
+  code: string;
+  name: string;
+  market: SecurityAnalysisMarket;
+  kind: SecurityAnalysisKind;
+  quoteId: string;
+  key: string;
+}
+
+export interface SecurityAnalysisSearch {
+  assets: SecurityAnalysisAsset[];
+  securitiesUnavailable: boolean;
+  fundsUnavailable: boolean;
+}
+
+export interface SecurityAnalysisSnapshot {
+  key: string;
+  source: 'eastmoney.qfq' | 'eastmoney.unit-nav';
+  observedAtUtc: string;
+  requestedFrom: string;
+  dataThrough: string;
+  points: IndexSeriesPoint[];
+  truncated: boolean;
+  version: number;
+}
+
+export type LocalChannelWindow = 'sessions60' | 'sessions120' | 'fromAnchor' | 'dateRange';
+export type LocalChannelSide = 'none' | 'lower' | 'upper';
+export type LocalChannelPhase =
+  | 'none'
+  | 'lower-band-watch'
+  | 'upper-band-watch'
+  | 'back-inside'
+  | 'stabilizing'
+  | 'weakening'
+  | 'invalidated';
+
+export interface LocalChannelObservation {
+  phase: LocalChannelPhase;
+  on: string | null;
+  observedExtreme: IndexSeriesPoint | null;
+  reactionPivot: IndexSeriesPoint | null;
+  retest: IndexSeriesPoint | null;
+  side: LocalChannelSide;
+  trigger: IndexSeriesPoint | null;
+}
+
+export interface LocalChannelResult {
+  start: string;
+  end: string;
+  sampleCount: number;
+  fit: LogRegressionResult;
+  byDate: Record<string, RegressionChannelPoint>;
+  observation: LocalChannelObservation;
+}
+
+export interface IndexRegressionChartModel {
+  instrumentId: string;
+  period: IndexAnalysisPeriod;
+  analysisRange: IndexAnalysisRange;
+  requestedStart: string | null;
+  requestedEnd: string | null;
+  periodPoints: IndexSeriesPoint[];
+  channelPoints: RegressionChannelPoint[];
+  localChannelPoints: Array<RegressionChannelPoint | null>;
+  regression: LogRegressionResult;
+  fitStart: string;
+  fitEnd: string;
+  sampleCount: number;
+  actualIntervalReturn: number | null;
+  logMinimum: number;
+  logMaximum: number;
+  axisTicks: number[];
+  securityKind: SecurityAnalysisKind | null;
+}
+
+export interface IndexCandidate {
+  key: string;
+  code: string;
+  name: string;
+  kind: IndexSeriesKind | null;
+  definition: IndexInstrumentDefinition | null;
+  failureCode: string | null;
+  canVerify: boolean;
+}
+
+export interface IndexCatalogEntry {
+  instrumentId: string;
+  definitionFingerprint: string;
+  verifiedAtUtc: string;
+  historyStart: string;
+  historyEnd: string;
+  sampleCount: number;
+  hasOhlc: boolean;
+}
+
+export interface IndexCatalogDocument {
+  version: number;
+  revision: number;
+  entries: IndexCatalogEntry[];
+}
+
+export interface IndexVerification {
+  candidate: IndexCandidate;
+  snapshot: IndexSeriesSnapshot;
+  verifiedAtUtc: string;
+  entry: IndexCatalogEntry;
+}
+
+// ==========================================================================
+// Settings, Persistence, Backup & Diagnostics
+// ==========================================================================
+
+export interface PrivacySettings {
+  hideShares: boolean;
+  hideAmount: boolean;
+  hidePnl: boolean;
+  hideTotal: boolean;
+}
+
+export interface AppSettings {
+  theme: ThemeMode;
+  fontDensity: FontDensity;
+  amountUnit: AmountUnit;
+  privacy: PrivacySettings;
+  chartAdjust: AdjustMode;
+  chartSubIndicator: SubIndicatorKey;
+  chartShowBoll: boolean;
+  refreshIntervalSeconds: number;
+  h00922LastKnownDate: string | null;
+}
+
+export interface FinDockBackup {
+  version: number;
+  dataFormat: string;
+  exportedAtUtc: string;
+  watchlist: string[];
+  holdings: HoldingRecord[];
+  indexCatalog: IndexCatalogDocument;
+  settings?: Partial<AppSettings>;
+  checksum: string;
+}
+
+export interface LegacyImportSummary {
+  watchlistImported: number;
+  holdingsImported: number;
+  catalogImported: number;
+  sourceLabel: string;
+  warnings: string[];
+}
+
+export interface DiagnosticLogEntry {
+  timestamp: string;
+  level: 'info' | 'warn' | 'error';
+  scope: string;
+  message: string;
+  durationMs?: number;
+}
+
+export interface OverviewBundle {
+  indices: DatasetResult<MarketIndex[]>;
+  breadth: DatasetResult<MarketBreadthSummary | null>;
+  sectors: DatasetResult<SectorPerformance[]>;
+}
+
+export interface FinDockApi {
+  getPlatform: () => NodeJS.Platform;
+  getAppVersion: () => Promise<string>;
+  minimizeWindow: () => Promise<void>;
+  toggleMaximizeWindow: () => Promise<boolean>;
+  closeWindow: () => Promise<void>;
+  quitApp: () => Promise<void>;
+  isWindowMaximized: () => Promise<boolean>;
+  onWindowMaximizedChanged: (callback: (maximized: boolean) => void) => () => void;
+  openExternalUrl: (url: string) => Promise<void>;
+  openDataDirectory: () => Promise<void>;
+
+  // Settings & Persistence
+  getSettings: () => Promise<AppSettings>;
+  saveSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
+  getDataDirectory: () => Promise<string>;
+  getDiagnostics: () => Promise<DiagnosticLogEntry[]>;
+  clearCache: () => Promise<void>;
+  exportBackup: () => Promise<{ canceled: boolean; filePath?: string }>;
+  importBackup: () => Promise<{ canceled: boolean; summary?: LegacyImportSummary }>;
+  importLegacyDataDir: () => Promise<{ canceled: boolean; summary?: LegacyImportSummary }>;
+
+  // Watchlist & Holdings
+  getWatchlist: () => Promise<string[]>;
+  saveWatchlist: (codes: string[]) => Promise<string[]>;
+  getHoldings: () => Promise<HoldingRecord[]>;
+  saveHoldings: (holdings: HoldingRecord[]) => Promise<HoldingRecord[]>;
+
+  // Market Data
+  getOverview: (forceRefresh?: boolean) => Promise<OverviewBundle>;
+  getNews: (count?: number, forceRefresh?: boolean) => Promise<DatasetResult<MarketNewsItem[]>>;
+  getQuotes: (codes: string[], forceRefresh?: boolean) => Promise<DatasetResult<StockQuote[]>>;
+  searchAssets: (query: string) => Promise<StockSuggestion[]>;
+  getCandles: (params: {
+    code: string;
+    period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>;
+    adjust: AdjustMode;
+    count?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<Candle[]>>;
+  getIntraday: (params: {
+    code: string;
+    days: 1 | 5;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<IntradaySeries>>;
+  getFundDetail: (identifier: string, forceRefresh?: boolean) => Promise<FundDetailBundle>;
+
+  // Index Regression Analysis & Personal Catalog
+  getIndexCatalog: () => Promise<{
+    builtIn: IndexInstrumentDefinition[];
+    customEntries: IndexCatalogEntry[];
+    allInstruments: IndexInstrumentDefinition[];
+  }>;
+  getIndexHistory: (
+    instrumentId: string,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<IndexSeriesSnapshot | null>>;
+  searchIndexCandidates: (query: string) => Promise<IndexCandidate[]>;
+  verifyIndexCandidate: (candidateKey: string) => Promise<IndexVerification>;
+  addVerifiedIndex: (verification: IndexVerification) => Promise<IndexCatalogDocument>;
+  removeCustomIndex: (instrumentId: string) => Promise<IndexCatalogDocument>;
+
+  // Security Channel Analysis
+  searchSecurityAnalysis: (query: string) => Promise<SecurityAnalysisSearch>;
+  getSecurityHistory: (
+    asset: SecurityAnalysisAsset,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<SecurityAnalysisSnapshot | null>>;
+}

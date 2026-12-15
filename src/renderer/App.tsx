@@ -1,0 +1,666 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  BarChart3,
+  CandlestickChart,
+  Compass,
+  LineChart,
+  Minus,
+  Monitor,
+  Moon,
+  Newspaper,
+  Power,
+  RefreshCw,
+  Settings,
+  Square,
+  Star,
+  Sun,
+  Wallet,
+  X,
+} from 'lucide-react';
+import {
+  AppPage,
+  AppSettings,
+  DatasetResult,
+  HoldingRecord,
+  MarketIndex,
+  MarketNewsItem,
+  OverviewBundle,
+  PrivacySettings,
+  StockQuote,
+  ThemeMode,
+} from '../shared/types';
+import { isMutualFundId, MAJOR_INDEX_SECIDS } from '../shared/domain/assetIdentifier';
+import { getAshareTradingSession } from '../shared/domain/marketBreadth';
+import { FinDockLogo } from './components/FinDockLogo';
+import { FundDetailView } from './components/FundDetailView';
+import { HoldingsView } from './components/HoldingsView';
+import { IndexAnalysisView } from './components/IndexAnalysisView';
+import { IndexQuotesView } from './components/IndexQuotesView';
+import { MarketOverviewView } from './components/MarketOverviewView';
+import { NewsView } from './components/NewsView';
+import { SecurityAnalysisView } from './components/SecurityAnalysisView';
+import { SettingsView } from './components/SettingsView';
+import { WatchlistView } from './components/WatchlistView';
+import { formatClockTime } from './utils/format';
+
+interface ToastState {
+  type: 'success' | 'danger' | 'info';
+  text: string;
+}
+
+const DEFAULT_CLIENT_SETTINGS: AppSettings = {
+  theme: 'system',
+  fontDensity: 'standard',
+  amountUnit: 'auto',
+  privacy: { hideShares: false, hideAmount: false, hidePnl: false, hideTotal: false },
+  chartAdjust: 'qfq',
+  chartSubIndicator: 'vol',
+  chartShowBoll: false,
+  refreshIntervalSeconds: 15,
+  h00922LastKnownDate: null,
+};
+
+const NAV_ITEMS: ReadonlyArray<{
+  key: AppPage;
+  label: string;
+  subtitle: string;
+  section: 'market' | 'analysis' | 'portfolio';
+  shortcut: string;
+  icon: React.ComponentType<{ size?: number | string }>;
+}> = [
+  {
+    key: 'overview',
+    label: '市场概览',
+    subtitle: '主要指数、全市场广度与行业主力资金流',
+    section: 'market',
+    shortcut: '1',
+    icon: BarChart3,
+  },
+  {
+    key: 'news',
+    label: '实时消息',
+    subtitle: '东方财富 7×24 快讯与国内外公开资讯聚合',
+    section: 'market',
+    shortcut: '2',
+    icon: Newspaper,
+  },
+  {
+    key: 'indices',
+    label: '指数行情',
+    subtitle: '分时、五日与多周期专业 K 线及技术指标',
+    section: 'market',
+    shortcut: '3',
+    icon: CandlestickChart,
+  },
+  {
+    key: 'index-analysis',
+    label: '指数分析',
+    subtitle: '中证红利全收益与核验目录 · 对数回归通道 (±1.5σ)',
+    section: 'analysis',
+    shortcut: '4',
+    icon: LineChart,
+  },
+  {
+    key: 'security-analysis',
+    label: '个股分析',
+    subtitle: 'A 股 / ETF 前复权与场外基金净值 · 局部通道与阶段观察',
+    section: 'analysis',
+    shortcut: '5',
+    icon: Compass,
+  },
+  {
+    key: 'watchlist',
+    label: '自选股',
+    subtitle: '自选标的实时报价、日内区间与多周期 K 线',
+    section: 'portfolio',
+    shortcut: '6',
+    icon: Star,
+  },
+  {
+    key: 'holdings',
+    label: '持有统计',
+    subtitle: '份额市值统计、隐私掩码与基金估值/确认净值钻取',
+    section: 'portfolio',
+    shortcut: '7',
+    icon: Wallet,
+  },
+  {
+    key: 'settings',
+    label: '应用设置',
+    subtitle: '外观密度、隐私默认、数据备份与历史目录导入',
+    section: 'portfolio',
+    shortcut: '8',
+    icon: Settings,
+  },
+];
+
+const THEME_CYCLE: ThemeMode[] = ['system', 'light', 'dark'];
+
+export const App: React.FC = () => {
+  const [page, setPage] = useState<AppPage>('overview');
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
+  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  const [watchlist, setWatchlist] = useState<string[]>([]);
+  const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
+  const [overview, setOverview] = useState<OverviewBundle | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [newsResult, setNewsResult] = useState<DatasetResult<MarketNewsItem[]> | null>(null);
+  const [newsLoading, setNewsLoading] = useState(false);
+  const [quotes, setQuotes] = useState<Record<string, StockQuote>>({});
+  const [lastUpdatedIso, setLastUpdatedIso] = useState<string | null>(null);
+
+  const [selectedIndexSecId, setSelectedIndexSecId] = useState<string>(MAJOR_INDEX_SECIDS[0].secId);
+  const [selectedWatchlistCode, setSelectedWatchlistCode] = useState<string | null>(null);
+  const [activeFundDetailId, setActiveFundDetailId] = useState<string | null>(null);
+  const [sessionTick, setSessionTick] = useState(0);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const platform = useMemo(() => window.finDockApi.getPlatform(), []);
+  const isMac = platform === 'darwin';
+  const modKey = isMac ? '⌘' : 'Ctrl+';
+
+  const tradingSession = useMemo(() => {
+    void sessionTick;
+    return getAshareTradingSession();
+  }, [sessionTick]);
+
+  const showToast = useCallback((type: ToastState['type'], text: string) => {
+    setToast({ type, text });
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3200);
+  }, []);
+
+  const updateSettings = useCallback(async (patch: Partial<AppSettings>) => {
+    const saved = await window.finDockApi.saveSettings(patch);
+    setSettings(saved);
+  }, []);
+
+  const refreshOverview = useCallback(async (force = false) => {
+    setOverviewLoading(true);
+    try {
+      const res = await window.finDockApi.getOverview(force);
+      setOverview(res);
+      setLastUpdatedIso(res.indices.meta.observedAt);
+    } finally {
+      setOverviewLoading(false);
+    }
+  }, []);
+
+  const refreshNews = useCallback(async (force = false) => {
+    setNewsLoading(true);
+    try {
+      const res = await window.finDockApi.getNews(50, force);
+      setNewsResult(res);
+    } finally {
+      setNewsLoading(false);
+    }
+  }, []);
+
+  const refreshQuotes = useCallback(
+    async (extraCodes?: string[], force = false) => {
+      const allCodes = Array.from(
+        new Set([
+          ...watchlist,
+          ...holdings.map((h) => h.code),
+          ...(selectedWatchlistCode ? [selectedWatchlistCode] : []),
+          ...(extraCodes ?? []),
+        ]),
+      );
+      if (allCodes.length === 0) return;
+      const res = await window.finDockApi.getQuotes(allCodes, force);
+      setQuotes((prev) => {
+        const next = { ...prev };
+        for (const q of res.data) {
+          next[q.code] = q;
+        }
+        return next;
+      });
+      setLastUpdatedIso(res.meta.observedAt);
+    },
+    [watchlist, holdings, selectedWatchlistCode],
+  );
+
+  const reloadUserData = useCallback(async () => {
+    const [loadedSettings, wl, pf] = await Promise.all([
+      window.finDockApi.getSettings(),
+      window.finDockApi.getWatchlist(),
+      window.finDockApi.getHoldings(),
+    ]);
+    setSettings(loadedSettings);
+    setWatchlist(wl);
+    setHoldings(pf);
+    const codes = Array.from(new Set([...wl, ...pf.map((h) => h.code)]));
+    if (codes.length > 0) {
+      const qRes = await window.finDockApi.getQuotes(codes, true);
+      const map: Record<string, StockQuote> = {};
+      for (const q of qRes.data) map[q.code] = q;
+      setQuotes(map);
+    }
+  }, []);
+
+  // Window-first boot: load local settings/user lists immediately, then kick off async network fetches
+  useEffect(() => {
+    void (async () => {
+      const [loadedSettings, wl, pf, ver, maximized] = await Promise.all([
+        window.finDockApi.getSettings(),
+        window.finDockApi.getWatchlist(),
+        window.finDockApi.getHoldings(),
+        window.finDockApi.getAppVersion().catch(() => '1.0.0'),
+        window.finDockApi.isWindowMaximized().catch(() => false),
+      ]);
+      setSettings(loadedSettings);
+      setWatchlist(wl);
+      setHoldings(pf);
+      setAppVersion(ver);
+      setIsMaximized(maximized);
+      if (wl.length > 0) setSelectedWatchlistCode((prev) => prev ?? wl[0]);
+
+      // Background asynchronous market fetch (non-blocking)
+      void refreshOverview(false);
+      const initialCodes = Array.from(new Set([...wl, ...pf.map((h) => h.code)]));
+      if (initialCodes.length > 0) {
+        void window.finDockApi.getQuotes(initialCodes, false).then((res) => {
+          const map: Record<string, StockQuote> = {};
+          for (const q of res.data) map[q.code] = q;
+          setQuotes(map);
+        });
+      }
+    })();
+
+    const offMax = window.finDockApi.onWindowMaximizedChanged((max) => setIsMaximized(max));
+    const sessionTimer = window.setInterval(() => setSessionTick((t) => t + 1), 60_000);
+    return () => {
+      offMax();
+      window.clearInterval(sessionTimer);
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, [refreshOverview]);
+
+  // Lazy load news when entering News page
+  useEffect(() => {
+    if (page === 'news' && !newsResult) {
+      void refreshNews(false);
+    }
+  }, [page, newsResult, refreshNews]);
+
+  // Live auto-refresh loop during A-share trading sessions
+  useEffect(() => {
+    const intervalMs = Math.max(10, settings.refreshIntervalSeconds || 15) * 1000;
+    const timer = window.setInterval(() => {
+      if (!getAshareTradingSession().isLive) return;
+      if (page === 'overview' || page === 'indices') {
+        void refreshOverview(false);
+      } else if (page === 'watchlist' || page === 'holdings') {
+        void refreshQuotes(undefined, false);
+      }
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [page, settings.refreshIntervalSeconds, refreshOverview, refreshQuotes]);
+
+  // Independent Apple HIG Light/Dark & Font Density application
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const next =
+        settings.theme === 'system' ? (media.matches ? 'dark' : 'light') : settings.theme;
+      document.documentElement.dataset.theme = next;
+      document.documentElement.dataset.density = settings.fontDensity;
+      setResolvedTheme(next);
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [settings.theme, settings.fontDensity]);
+
+  // Desktop keyboard shortcuts (Cmd/Ctrl+1..8, Cmd/Ctrl+,, Cmd/Ctrl+R)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const idx = Number(e.key);
+      if (idx >= 1 && idx <= NAV_ITEMS.length) {
+        e.preventDefault();
+        setActiveFundDetailId(null);
+        setPage(NAV_ITEMS[idx - 1].key);
+      } else if (e.key === ',') {
+        e.preventDefault();
+        setActiveFundDetailId(null);
+        setPage('settings');
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        if (page === 'overview' || page === 'indices') void refreshOverview(true);
+        else if (page === 'news') void refreshNews(true);
+        else if (page === 'watchlist' || page === 'holdings') void refreshQuotes(undefined, true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [page, refreshOverview, refreshNews, refreshQuotes]);
+
+  const handleCycleTheme = () => {
+    const next = THEME_CYCLE[(THEME_CYCLE.indexOf(settings.theme) + 1) % THEME_CYCLE.length];
+    void updateSettings({ theme: next });
+    showToast(
+      'info',
+      `外观已切换为：${next === 'system' ? '跟随系统' : next === 'light' ? '浅色模式' : '深色模式'}`,
+    );
+  };
+
+  const handleInspectIndex = (index: MarketIndex) => {
+    setSelectedIndexSecId(index.secId);
+    setActiveFundDetailId(null);
+    setPage('indices');
+  };
+
+  const handleInspectHoldingAsset = (identifier: string) => {
+    if (isMutualFundId(identifier)) {
+      setActiveFundDetailId(identifier);
+      setPage('holdings');
+    } else {
+      setSelectedWatchlistCode(identifier);
+      setActiveFundDetailId(null);
+      setPage('watchlist');
+      void refreshQuotes([identifier], false);
+    }
+  };
+
+  const activeNav = NAV_ITEMS.find((n) => n.key === page) ?? NAV_ITEMS[0];
+
+  const renderNavSection = (section: 'market' | 'analysis' | 'portfolio', title: string) => (
+    <div key={section}>
+      <div className="nav-section-label">{title}</div>
+      {NAV_ITEMS.filter((item) => item.section === section).map((item) => {
+        const Icon = item.icon;
+        const isActive = page === item.key;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            className={`nav-item ${isActive ? 'active' : ''}`}
+            onClick={() => {
+              setActiveFundDetailId(null);
+              setPage(item.key);
+            }}
+          >
+            <Icon size={15.5} />
+            <span>{item.label}</span>
+            <span className="nav-shortcut">
+              {modKey}
+              {item.shortcut}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="app-shell">
+      {/* Translucent macOS-inspired Sidebar */}
+      <aside className={`sidebar platform-${platform}`}>
+        <div className="sidebar-drag-head" />
+        <div className="brand">
+          <FinDockLogo size={32} />
+          <div className="brand-meta">
+            <span className="brand-name">FinDock 财坞</span>
+            <span className="brand-sub">A 股与基金看盘工作台</span>
+          </div>
+        </div>
+
+        <nav className="nav-list" aria-label="主导航">
+          {renderNavSection('market', '行情与资讯')}
+          {renderNavSection('analysis', '量化通道分析')}
+          {renderNavSection('portfolio', '资产与偏好')}
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-status-pill">
+            <span className={`status-dot ${tradingSession.isLive ? 'live' : 'idle'}`} />
+            <span style={{ fontWeight: 550 }}>{tradingSession.label}</span>
+            <span className="text-muted tabular" style={{ marginLeft: 'auto', fontSize: 10.5 }}>
+              {lastUpdatedIso ? formatClockTime(lastUpdatedIso) : '--'}
+            </span>
+          </div>
+
+          <div className="sidebar-quick-bar">
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost"
+              onClick={handleCycleTheme}
+              title="切换外观主题（跟随系统 / 浅色 / 深色）"
+              style={{ flex: 1, justifyContent: 'flex-start' }}
+            >
+              {settings.theme === 'system' ? (
+                <Monitor size={13.5} />
+              ) : settings.theme === 'light' ? (
+                <Sun size={13.5} />
+              ) : (
+                <Moon size={13.5} />
+              )}
+              <span>
+                {settings.theme === 'system'
+                  ? '系统外观'
+                  : settings.theme === 'light'
+                    ? '浅色外观'
+                    : '深色外观'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
+              title="退出 FinDock"
+              onClick={() => void window.finDockApi.quitApp()}
+            >
+              <Power size={13.5} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Workspace */}
+      <main className="main-area">
+        <header className="topbar">
+          <div className="topbar-left">
+            <Activity size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <span className="topbar-title">
+              {activeFundDetailId ? '场外基金详情' : activeNav.label}
+            </span>
+            <span className="topbar-sub">{activeNav.subtitle}</span>
+          </div>
+
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              title={`刷新当前视图 (${modKey}R)`}
+              onClick={() => {
+                if (page === 'overview' || page === 'indices') void refreshOverview(true);
+                else if (page === 'news') void refreshNews(true);
+                else if (page === 'watchlist' || page === 'holdings')
+                  void refreshQuotes(undefined, true);
+              }}
+            >
+              <RefreshCw
+                size={14}
+                className={overviewLoading || newsLoading ? 'spin' : ''}
+              />
+            </button>
+
+            {!isMac && (
+              <div className="win-controls">
+                <button
+                  type="button"
+                  className="win-btn"
+                  title="最小化"
+                  onClick={() => void window.finDockApi.minimizeWindow()}
+                >
+                  <Minus size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="win-btn"
+                  title={isMaximized ? '还原窗口' : '最大化'}
+                  onClick={() => void window.finDockApi.toggleMaximizeWindow()}
+                >
+                  <Square size={11.5} />
+                </button>
+                <button
+                  type="button"
+                  className="win-btn close"
+                  title="隐藏到系统托盘"
+                  onClick={() => void window.finDockApi.closeWindow()}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <div className="content-scroll">
+          {page === 'overview' && (
+            <MarketOverviewView
+              overview={overview}
+              loading={overviewLoading}
+              amountUnit={settings.amountUnit}
+              onRefresh={() => void refreshOverview(true)}
+              onInspectIndex={handleInspectIndex}
+            />
+          )}
+
+          {page === 'news' && (
+            <NewsView
+              newsResult={newsResult}
+              loading={newsLoading}
+              onRefresh={() => void refreshNews(true)}
+            />
+          )}
+
+          {page === 'indices' && (
+            <IndexQuotesView
+              indices={overview?.indices.data ?? []}
+              selectedSecId={selectedIndexSecId}
+              onSelectSecId={setSelectedIndexSecId}
+              subIndicator={settings.chartSubIndicator}
+              onSubIndicatorChange={(sub) => void updateSettings({ chartSubIndicator: sub })}
+              showBoll={settings.chartShowBoll}
+              onToggleBoll={() => void updateSettings({ chartShowBoll: !settings.chartShowBoll })}
+              amountUnit={settings.amountUnit}
+              resolvedTheme={resolvedTheme}
+            />
+          )}
+
+          {page === 'index-analysis' && (
+            <IndexAnalysisView
+              h00922LastKnownDate={settings.h00922LastKnownDate}
+              onUpdateH00922KnownDate={(date) => void updateSettings({ h00922LastKnownDate: date })}
+              onToast={showToast}
+              resolvedTheme={resolvedTheme}
+            />
+          )}
+
+          {page === 'security-analysis' && (
+            <SecurityAnalysisView resolvedTheme={resolvedTheme} onToast={showToast} />
+          )}
+
+          {page === 'watchlist' && (
+            <WatchlistView
+              watchlist={watchlist}
+              quotes={quotes}
+              selectedCode={selectedWatchlistCode}
+              onSelectCode={(code) => {
+                setSelectedWatchlistCode(code || null);
+                if (code) void refreshQuotes([code], false);
+              }}
+              onSaveWatchlist={async (next) => {
+                const saved = await window.finDockApi.saveWatchlist(next);
+                setWatchlist(saved);
+              }}
+              onRefreshQuotes={(extra) => refreshQuotes(extra, true)}
+              onOpenFundDetail={(fundId) => {
+                setActiveFundDetailId(fundId);
+                setPage('holdings');
+              }}
+              adjust={settings.chartAdjust}
+              onAdjustChange={(adj) => void updateSettings({ chartAdjust: adj })}
+              subIndicator={settings.chartSubIndicator}
+              onSubIndicatorChange={(sub) => void updateSettings({ chartSubIndicator: sub })}
+              showBoll={settings.chartShowBoll}
+              onToggleBoll={() => void updateSettings({ chartShowBoll: !settings.chartShowBoll })}
+              amountUnit={settings.amountUnit}
+              resolvedTheme={resolvedTheme}
+              onToast={showToast}
+            />
+          )}
+
+          {page === 'holdings' &&
+            (activeFundDetailId ? (
+              <FundDetailView
+                fundId={activeFundDetailId}
+                holding={holdings.find((h) => h.code === activeFundDetailId)}
+                privacy={settings.privacy}
+                amountUnit={settings.amountUnit}
+                resolvedTheme={resolvedTheme}
+                onBack={() => setActiveFundDetailId(null)}
+              />
+            ) : (
+              <HoldingsView
+                holdings={holdings}
+                quotes={quotes}
+                privacy={settings.privacy}
+                amountUnit={settings.amountUnit}
+                onSaveHoldings={async (next) => {
+                  const saved = await window.finDockApi.saveHoldings(next);
+                  setHoldings(saved);
+                }}
+                onUpdatePrivacy={async (patch: Partial<PrivacySettings>) => {
+                  await updateSettings({ privacy: { ...settings.privacy, ...patch } });
+                }}
+                onRefreshQuotes={() => refreshQuotes(undefined, true)}
+                onInspectAsset={handleInspectHoldingAsset}
+                onToast={showToast}
+              />
+            ))}
+
+          {page === 'settings' && (
+            <SettingsView
+              settings={settings}
+              appVersion={appVersion}
+              onUpdateSettings={updateSettings}
+              onDataImported={reloadUserData}
+              onToast={showToast}
+            />
+          )}
+        </div>
+      </main>
+
+      {toast && (
+        <div className="toast-container">
+          <div className="toast-pill">
+            <span
+              className="status-dot"
+              style={{
+                background:
+                  toast.type === 'danger'
+                    ? 'var(--rise)'
+                    : toast.type === 'success'
+                      ? 'var(--fall)'
+                      : 'var(--accent)',
+              }}
+            />
+            <span>{toast.text}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

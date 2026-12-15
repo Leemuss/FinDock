@@ -1,0 +1,76 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import {
+  AdjustMode,
+  AppSettings,
+  ChartPeriodKey,
+  FinDockApi,
+  HoldingRecord,
+  IndexVerification,
+  SecurityAnalysisAsset,
+} from '../shared/types';
+
+const api: FinDockApi = {
+  getPlatform: () => process.platform,
+  getAppVersion: () => ipcRenderer.invoke('app:version'),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggleMaximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
+  isWindowMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+  onWindowMaximizedChanged: (callback: (maximized: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, maximized: boolean) => callback(maximized);
+    ipcRenderer.on('window:maximizedChanged', listener);
+    return () => ipcRenderer.removeListener('window:maximizedChanged', listener);
+  },
+  openExternalUrl: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
+  openDataDirectory: () => ipcRenderer.invoke('shell:openDataDir'),
+
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch: Partial<AppSettings>) => ipcRenderer.invoke('settings:save', patch),
+  getDataDirectory: () => ipcRenderer.invoke('data:getDir'),
+  getDiagnostics: () => ipcRenderer.invoke('data:diagnostics'),
+  clearCache: () => ipcRenderer.invoke('data:clearCache'),
+  exportBackup: () => ipcRenderer.invoke('data:exportBackup'),
+  importBackup: () => ipcRenderer.invoke('data:importBackup'),
+  importLegacyDataDir: () => ipcRenderer.invoke('data:importLegacyDataDir'),
+
+  getWatchlist: () => ipcRenderer.invoke('watchlist:get'),
+  saveWatchlist: (codes: string[]) => ipcRenderer.invoke('watchlist:save', codes),
+  getHoldings: () => ipcRenderer.invoke('holdings:get'),
+  saveHoldings: (holdings: HoldingRecord[]) => ipcRenderer.invoke('holdings:save', holdings),
+
+  getOverview: (forceRefresh = false) => ipcRenderer.invoke('market:overview', forceRefresh),
+  getNews: (count = 45, forceRefresh = false) =>
+    ipcRenderer.invoke('market:news', count, forceRefresh),
+  getQuotes: (codes: string[], forceRefresh = false) =>
+    ipcRenderer.invoke('market:quotes', codes, forceRefresh),
+  searchAssets: (query: string) => ipcRenderer.invoke('market:search', query),
+  getCandles: (params: {
+    code: string;
+    period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>;
+    adjust: AdjustMode;
+    count?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('market:candles', params),
+  getIntraday: (params: { code: string; days: 1 | 5; forceRefresh?: boolean }) =>
+    ipcRenderer.invoke('market:intraday', params),
+  getFundDetail: (identifier: string, forceRefresh = false) =>
+    ipcRenderer.invoke('market:fundDetail', identifier, forceRefresh),
+
+  getIndexCatalog: () => ipcRenderer.invoke('indexAnalysis:catalog'),
+  getIndexHistory: (instrumentId: string, forceRefresh = false) =>
+    ipcRenderer.invoke('indexAnalysis:history', instrumentId, forceRefresh),
+  searchIndexCandidates: (query: string) => ipcRenderer.invoke('indexAnalysis:search', query),
+  verifyIndexCandidate: (candidateKey: string) =>
+    ipcRenderer.invoke('indexAnalysis:verify', candidateKey),
+  addVerifiedIndex: (verification: IndexVerification) =>
+    ipcRenderer.invoke('indexAnalysis:add', verification),
+  removeCustomIndex: (instrumentId: string) =>
+    ipcRenderer.invoke('indexAnalysis:remove', instrumentId),
+
+  searchSecurityAnalysis: (query: string) => ipcRenderer.invoke('securityAnalysis:search', query),
+  getSecurityHistory: (asset: SecurityAnalysisAsset, forceRefresh = false) =>
+    ipcRenderer.invoke('securityAnalysis:history', asset, forceRefresh),
+};
+
+contextBridge.exposeInMainWorld('finDockApi', api);

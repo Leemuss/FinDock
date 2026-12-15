@@ -1,0 +1,336 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Download,
+  FolderInput,
+  FolderOpen,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import {
+  AmountUnit,
+  AppSettings,
+  DiagnosticLogEntry,
+  FontDensity,
+  ThemeMode,
+} from '../../shared/types';
+import { formatTimeShort } from '../utils/format';
+
+interface SettingsViewProps {
+  settings: AppSettings;
+  appVersion: string;
+  onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
+  onDataImported: () => Promise<void>;
+  onToast: (type: 'success' | 'danger' | 'info', text: string) => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  settings,
+  appVersion,
+  onUpdateSettings,
+  onDataImported,
+  onToast,
+}) => {
+  const [dataDir, setDataDir] = useState('');
+  const [logs, setLogs] = useState<DiagnosticLogEntry[]>([]);
+
+  const loadDiagnostics = async () => {
+    const [dir, entries] = await Promise.all([
+      window.finDockApi.getDataDirectory(),
+      window.finDockApi.getDiagnostics(),
+    ]);
+    setDataDir(dir);
+    setLogs(entries);
+  };
+
+  useEffect(() => {
+    void loadDiagnostics();
+  }, []);
+
+  const handleExport = async () => {
+    try {
+      const res = await window.finDockApi.exportBackup();
+      if (!res.canceled && res.filePath) {
+        onToast('success', `备份已导出至 ${res.filePath}`);
+      }
+    } catch (err) {
+      onToast('danger', err instanceof Error ? err.message : '导出备份失败');
+    }
+  };
+
+  const handleImportBackup = async () => {
+    try {
+      const res = await window.finDockApi.importBackup();
+      if (!res.canceled && res.summary) {
+        await onDataImported();
+        onToast(
+          'success',
+          `已导入 ${res.summary.sourceLabel}：自选 ${res.summary.watchlistImported}、持仓 ${res.summary.holdingsImported}、指数目录 ${res.summary.catalogImported}`,
+        );
+      }
+    } catch (err) {
+      onToast('danger', err instanceof Error ? err.message : '导入备份失败');
+    }
+  };
+
+  const handleImportLegacyDir = async () => {
+    try {
+      const res = await window.finDockApi.importLegacyDataDir();
+      if (!res.canceled && res.summary) {
+        await onDataImported();
+        onToast(
+          'success',
+          `已从历史数据目录导入：自选 ${res.summary.watchlistImported}、持仓 ${res.summary.holdingsImported}、指数目录 ${res.summary.catalogImported}`,
+        );
+      }
+    } catch (err) {
+      onToast('danger', err instanceof Error ? err.message : '导入历史数据目录失败');
+    }
+  };
+
+  const handleClearCache = async () => {
+    await window.finDockApi.clearCache();
+    await loadDiagnostics();
+    onToast('info', '已清空可重建行情缓存（自选、持仓与设置未受影响）');
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 820 }}>
+      {/* Appearance & Typography */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          外观与排版（Apple HIG 独立明暗语义色系）
+        </div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">外观主题</div>
+              <div className="settings-desc">独立设计的浅色与深色语义色阶，A 股保持红涨绿跌</div>
+            </div>
+            <div className="segmented">
+              {(
+                [
+                  { k: 'system', l: '跟随系统' },
+                  { k: 'light', l: '浅色' },
+                  { k: 'dark', l: '深色' },
+                ] as Array<{ k: ThemeMode; l: string }>
+              ).map((item) => (
+                <button
+                  key={item.k}
+                  type="button"
+                  className={`segmented-btn ${settings.theme === item.k ? 'active' : ''}`}
+                  onClick={() => void onUpdateSettings({ theme: item.k })}
+                >
+                  {item.l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">字体密度</div>
+              <div className="settings-desc">根据屏幕尺寸和看盘密度微调全局字号</div>
+            </div>
+            <div className="segmented">
+              {(
+                [
+                  { k: 'compact', l: '紧凑' },
+                  { k: 'standard', l: '标准' },
+                  { k: 'comfortable', l: '舒适' },
+                ] as Array<{ k: FontDensity; l: string }>
+              ).map((item) => (
+                <button
+                  key={item.k}
+                  type="button"
+                  className={`segmented-btn ${settings.fontDensity === item.k ? 'active' : ''}`}
+                  onClick={() => void onUpdateSettings({ fontDensity: item.k })}
+                >
+                  {item.l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">金额显示单位</div>
+              <div className="settings-desc">控制行情成交额、资金流与持仓市值的展示格式</div>
+            </div>
+            <div className="segmented">
+              {(
+                [
+                  { k: 'auto', l: '智能 (万/亿)' },
+                  { k: 'wan', l: '万元' },
+                  { k: 'yuan', l: '元' },
+                ] as Array<{ k: AmountUnit; l: string }>
+              ).map((item) => (
+                <button
+                  key={item.k}
+                  type="button"
+                  className={`segmented-btn ${settings.amountUnit === item.k ? 'active' : ''}`}
+                  onClick={() => void onUpdateSettings({ amountUnit: item.k })}
+                >
+                  {item.l}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Privacy Defaults */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          持仓隐私保护
+        </div>
+        <div className="settings-group">
+          {(
+            [
+              { key: 'hideShares', title: '默认隐藏持有份额', desc: '在持有统计与基金详情中隐藏具体股数/份额' },
+              { key: 'hideAmount', title: '默认隐藏持有金额', desc: '使用 **** 遮盖单只标的的估算市值' },
+              { key: 'hidePnl', title: '默认隐藏当日涨跌额', desc: '仅展示百分比涨跌幅，隐藏具体盈亏金额' },
+              { key: 'hideTotal', title: '默认隐藏顶部合计市值', desc: '适合在公开屏幕或会议中看盘' },
+            ] as const
+          ).map((row) => (
+            <div key={row.key} className="settings-row">
+              <div>
+                <div className="settings-label">{row.title}</div>
+                <div className="settings-desc">{row.desc}</div>
+              </div>
+              <button
+                type="button"
+                className={`mac-switch ${settings.privacy[row.key] ? 'on' : ''}`}
+                onClick={() =>
+                  void onUpdateSettings({
+                    privacy: { ...settings.privacy, [row.key]: !settings.privacy[row.key] },
+                  })
+                }
+                aria-label={row.title}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Backup & Local History Migration */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          数据备份、历史目录导入与缓存管理
+        </div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">用户数据备份（导出 / 导入）</div>
+              <div className="settings-desc">
+                支持 FinDock 备份（含 SHA-256 校验）与兼容格式历史 JSON 备份，不含行情缓存与日志
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-sm" onClick={() => void handleExport()}>
+                <Download size={13} />
+                导出备份
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleImportBackup()}>
+                <Upload size={13} />
+                导入备份
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">导入历史本地 data/ 目录</div>
+              <div className="settings-desc">
+                只读扫描本地 `watchlist.json`、`portfolio.json` 与 `index-analysis/catalog.v1.json`，绝不修改原目录
+              </div>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => void handleImportLegacyDir()}>
+              <FolderInput size={13} />
+              选择历史 data 目录
+            </button>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">本机数据目录</div>
+              <div className="settings-desc mono" style={{ wordBreak: 'break-all' }}>
+                {dataDir || '--'}
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-sm" onClick={() => void window.finDockApi.openDataDirectory()}>
+                <FolderOpen size={13} />
+                打开目录
+              </button>
+              <button type="button" className="btn btn-sm btn-danger" onClick={() => void handleClearCache()}>
+                <Trash2 size={13} />
+                清理缓存
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Diagnostics */}
+      <section className="card">
+        <div className="card-header">
+          <div className="card-title">
+            <ShieldCheck size={15} />
+            <span>脱敏运行诊断日志</span>
+            <span className="badge badge-muted">FinDock v{appVersion}</span>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={() => void loadDiagnostics()}>
+            <RefreshCw size={12.5} />
+            刷新日志
+          </button>
+        </div>
+        <div className="text-muted" style={{ fontSize: 11.5, marginBottom: 8 }}>
+          仅记录接口耗时与错误摘要，绝不记录持有份额、金额或自选列表。FinDock 为纯本地只读工具，不连接券商账户，数据不构成投资建议。
+        </div>
+        <div
+          style={{
+            maxHeight: 190,
+            overflowY: 'auto',
+            background: 'var(--bg-subtle)',
+            borderRadius: 'var(--radius-sm)',
+            padding: '8px 10px',
+            fontFamily: 'var(--font-mono)',
+            fontSize: 11,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          {logs.length === 0 ? (
+            <span className="text-muted">暂无诊断记录</span>
+          ) : (
+            logs.slice(0, 40).map((entry, idx) => (
+              <div key={`${entry.timestamp}-${idx}`} style={{ display: 'flex', gap: 8 }}>
+                <span className="text-muted">{formatTimeShort(entry.timestamp)}</span>
+                <span
+                  style={{
+                    fontWeight: 600,
+                    color:
+                      entry.level === 'error'
+                        ? 'var(--rise)'
+                        : entry.level === 'warn'
+                          ? 'var(--warning)'
+                          : 'var(--accent)',
+                  }}
+                >
+                  [{entry.scope}]
+                </span>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  {entry.message}
+                  {entry.durationMs !== undefined ? ` (${entry.durationMs}ms)` : ''}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};

@@ -51,17 +51,6 @@ jobs:
             release/*.dmg
             release/*.zip
           retention-days: 7
-      - name: Attach to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release/*.dmg release/*.zip --clobber
-          else
-            gh release create "$TAG_NAME" release/*.dmg release/*.zip --title "FinDock $TAG_NAME" --generate-notes
-          fi
 
   build-windows:
     needs: verify
@@ -86,14 +75,33 @@ jobs:
           path: |
             release/*.exe
           retention-days: 7
-      - name: Attach to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  publish-release:
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: findock-macos
+          path: release-assets
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: findock-windows
+          path: release-assets
+      - name: List assets
+        run: ls -lh release-assets/
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release/*.exe --clobber
+            gh release upload "$TAG_NAME" release-assets/* --clobber
           else
-            gh release create "$TAG_NAME" release/*.exe --title "FinDock $TAG_NAME" --generate-notes
+            gh release create "$TAG_NAME" release-assets/* --title "FinDock $TAG_NAME" --generate-notes
           fi

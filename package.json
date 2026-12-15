@@ -1,6 +1,6 @@
 {
   "name": "findock",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Leemuss",
   "license": "MIT",
   "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only A-share & mutual fund market workstation with multi-period K-line charts and log-regression channel analysis",

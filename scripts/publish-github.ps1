@@ -9,7 +9,7 @@
 param(
   [string]$Owner = 'Leemuss',
   [string]$Repo = 'FinDock',
-  [string]$Tag = 'v1.4.1',
+  [string]$Tag = 'v1.5.0',
   [string]$Proxy = 'http://127.0.0.1:7897'
 )
 
@@ -18,12 +18,12 @@ $ErrorActionPreference = 'Stop'
 $RepoUrl = "https://github.com/$Owner/$Repo"
 $GitRemote = "$RepoUrl.git"
 $PagesUrl = "https://$($Owner.ToLower()).github.io/$Repo/"
-$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows 全球股市、A股与基金只读行情工作台｜SSE实时推送、14周期K线、逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/ETF每日数据与±1.5σ对数回归通道'
+$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows/Android 全球股市、A股与基金只读行情工作台｜SSE实时推送、14周期K线、逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/ETF每日数据与±1.5σ对数回归通道'
 $Topics = @(
   'stock-market', 'a-share', 'global-stocks', 'world-indices', 'us-stocks',
   'hk-stocks', 'stock-screener', 'candlestick-chart', 'kline-chart', 'capital-flow',
-  'quantitative-analysis', 'log-regression', 'mutual-fund', 'electron', 'react',
-  'typescript', 'macos-app', 'windows-app', 'open-source', 'findock'
+  'quantitative-analysis', 'log-regression', 'mutual-fund', 'electron', 'capacitor',
+  'android-app', 'macos-app', 'windows-app', 'open-source', 'findock'
 )
 
 if ($Proxy) {

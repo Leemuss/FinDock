@@ -50,6 +50,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [dataDir, setDataDir] = useState('');
   const [logs, setLogs] = useState<DiagnosticLogEntry[]>([]);
+  const isMobileRuntime = ['android', 'ios', 'web'].includes(window.finDockApi.getPlatform());
 
   const loadDiagnostics = async () => {
     const [dir, entries] = await Promise.all([
@@ -314,18 +315,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">导入历史本地 data/ 目录</div>
-              <div className="settings-desc">
-                只读扫描本地 `watchlist.json`、`portfolio.json` 与 `index-analysis/catalog.v1.json`，绝不修改原目录
+          {!isMobileRuntime && (
+            <div className="settings-row">
+              <div>
+                <div className="settings-label">导入历史本地 data/ 目录</div>
+                <div className="settings-desc">
+                  只读扫描本地 `watchlist.json`、`portfolio.json` 与 `index-analysis/catalog.v1.json`，绝不修改原目录
+                </div>
               </div>
+              <button type="button" className="btn btn-sm" onClick={() => void handleImportLegacyDir()}>
+                <FolderInput size={13} />
+                选择历史 data 目录
+              </button>
             </div>
-            <button type="button" className="btn btn-sm" onClick={() => void handleImportLegacyDir()}>
-              <FolderInput size={13} />
-              选择历史 data 目录
-            </button>
-          </div>
+          )}
 
           <div className="settings-row">
             <div>
@@ -335,10 +338,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn btn-sm" onClick={() => void window.finDockApi.openDataDirectory()}>
-                <FolderOpen size={13} />
-                打开目录
-              </button>
+              {!isMobileRuntime && (
+                <button type="button" className="btn btn-sm" onClick={() => void window.finDockApi.openDataDirectory()}>
+                  <FolderOpen size={13} />
+                  打开目录
+                </button>
+              )}
               <button type="button" className="btn btn-sm btn-danger" onClick={() => void handleClearCache()}>
                 <Trash2 size={13} />
                 清理缓存

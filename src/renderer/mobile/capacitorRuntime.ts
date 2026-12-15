@@ -1,0 +1,447 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import {
+  FinDockApi,
+  RealtimeIntradayTick,
+  RealtimeQuoteTick,
+  RealtimeStreamStatus,
+  UpdateState,
+} from '../../shared/types';
+import { isMutualFundId } from '../../shared/domain/assetIdentifier';
+import { FetchLike, HttpClient } from '../../main/httpClient';
+import { IndexAnalysisService } from '../../main/indexAnalysisService';
+import { MarketDataService } from '../../main/marketDataService';
+import { ScreenerAndDailyService } from '../../main/screenerAndDailyService';
+import { SecurityAnalysisService } from '../../main/securityAnalysisService';
+import type { DiagnosticLogger } from '../../main/logger';
+import type { StorageService } from '../../main/storageService';
+import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
+
+const MOBILE_APP_VERSION = '1.5.0';
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const cleaned = b64.replace(/\s+/g, '');
+  const bin = atob(cleaned);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
+}
+
+function normalizeHeaders(input?: HeadersInit): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input) return out;
+  if (input instanceof Headers) {
+    input.forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
+  if (Array.isArray(input)) {
+    for (const [k, v] of input) out[k] = v;
+    return out;
+  }
+  for (const [k, v] of Object.entries(input)) {
+    if (v !== undefined) out[k] = String(v);
+  }
+  return out;
+}
+
+/**
+ * Native Android HTTP adapter via CapacitorHttp (runs in Android HttpURLConnection,
+ * bypassing browser CORS while preserving custom Referer/User-Agent and raw GBK/UTF-8 bytes).
+ */
+export function createCapacitorFetch(): FetchLike {
+  if (!Capacitor.isNativePlatform()) {
+    return globalThis.fetch.bind(globalThis);
+  }
+
+  return async (url: string, init?: RequestInit): Promise<Response> => {
+    const headers = normalizeHeaders(init?.headers);
+    const res = await CapacitorHttp.get({
+      url,
+      headers,
+      responseType: 'arraybuffer',
+      connectTimeout: 10_000,
+      readTimeout: 12_000,
+    });
+
+    let bytes: Uint8Array;
+    if (typeof res.data === 'string') {
+      try {
+        bytes = base64ToBytes(res.data);
+      } catch {
+        bytes = new TextEncoder().encode(res.data);
+      }
+    } else if (res.data instanceof ArrayBuffer) {
+      bytes = new Uint8Array(res.data);
+    } else if (ArrayBuffer.isView(res.data)) {
+      bytes = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
+    } else {
+      bytes = new TextEncoder().encode(JSON.stringify(res.data ?? ''));
+    }
+
+    const respHeaders = new Headers();
+    if (res.headers && typeof res.headers === 'object') {
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (v !== undefined && v !== null) respHeaders.set(k, String(v));
+      }
+    }
+
+    const bufferCopy = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(bufferCopy).set(bytes);
+    return new Response(bufferCopy, {
+      status: res.status || 200,
+      headers: respHeaders,
+    });
+  };
+}
+
+export async function syncNativeStatusBar(theme: 'light' | 'dark'): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await StatusBar.setOverlaysWebView({ overlay: false });
+    await StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light });
+    await StatusBar.setBackgroundColor({ color: theme === 'dark' ? '#1c1c1e' : '#f5f5f7' });
+  } catch {
+    // Ignore on platforms where StatusBar API is unavailable
+  }
+}
+
+export function registerAndroidBackHandler(handler: () => boolean): () => void {
+  if (!Capacitor.isNativePlatform()) return () => {};
+  let removed = false;
+  let removeNative: (() => Promise<void>) | null = null;
+  void CapacitorApp.addListener('backButton', () => {
+    const handled = handler();
+    if (!handled) {
+      void CapacitorApp.minimizeApp();
+    }
+  }).then((listener) => {
+    if (removed) {
+      void listener.remove();
+    } else {
+      removeNative = () => listener.remove();
+    }
+  });
+  return () => {
+    removed = true;
+    if (removeNative) void removeNative();
+  };
+}
+
+function triggerBrowserJsonDownload(filename: string, payload: unknown): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function pickBrowserJsonFile(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) {
+        resolve(null);
+        return;
+      }
+      resolve(await file.text());
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+export function installMobileFinDockApi(): void {
+  if (typeof window === 'undefined' || window.finDockApi) return;
+
+  const storage = new MobileStorageAdapter();
+  const logger = new MemoryDiagnosticLogger();
+  const http = new HttpClient(createCapacitorFetch());
+
+  const storageAsDesktop = storage as unknown as StorageService;
+  const loggerAsDesktop = logger as unknown as DiagnosticLogger;
+
+  const market = new MarketDataService(http, storageAsDesktop, loggerAsDesktop);
+  const screener = new ScreenerAndDailyService(http, loggerAsDesktop);
+  const indexSvc = new IndexAnalysisService(http, storageAsDesktop, loggerAsDesktop);
+  const securitySvc = new SecurityAnalysisService(http, storageAsDesktop, loggerAsDesktop);
+
+  // Lightweight 3-second single-focus realtime poll (auto-paused in background)
+  const quoteListeners = new Set<(tick: RealtimeQuoteTick) => void>();
+  const intradayListeners = new Set<(tick: RealtimeIntradayTick) => void>();
+  const statusListeners = new Set<(status: RealtimeStreamStatus) => void>();
+
+  let focusTarget: { code: string; includeIntraday: boolean; days: 1 | 5 } | null = null;
+  let focusTimer: number | null = null;
+  let lastPrice: number | null = null;
+  let appActive = true;
+  let streamStatus: RealtimeStreamStatus = {
+    mode: 'idle',
+    activeCode: null,
+    includeIntraday: false,
+    days: 1,
+    connected: false,
+    lastTickAt: null,
+    tickCount: 0,
+  };
+
+  const emitStatus = (patch: Partial<RealtimeStreamStatus>) => {
+    streamStatus = { ...streamStatus, ...patch };
+    statusListeners.forEach((cb) => cb({ ...streamStatus }));
+    return { ...streamStatus };
+  };
+
+  const stopFocusPoll = () => {
+    if (focusTimer !== null) {
+      window.clearInterval(focusTimer);
+      focusTimer = null;
+    }
+  };
+
+  const runFocusTick = async () => {
+    if (!focusTarget || !appActive || document.hidden) return;
+    const current = focusTarget;
+    try {
+      const qRes = await market.getQuotes([current.code], true);
+      const q = qRes.data[0];
+      if (q && focusTarget?.code === current.code) {
+        const direction: 'up' | 'down' | 'flat' =
+          lastPrice === null
+            ? 'flat'
+            : q.price > lastPrice
+              ? 'up'
+              : q.price < lastPrice
+                ? 'down'
+                : 'flat';
+        lastPrice = q.price;
+        emitStatus({
+          mode: 'fallback-poll',
+          connected: true,
+          lastTickAt: q.observedAt ?? new Date().toISOString(),
+          tickCount: streamStatus.tickCount + 1,
+        });
+        quoteListeners.forEach((cb) =>
+          cb({ code: current.code, quote: q, direction, mode: 'fallback-poll' }),
+        );
+      }
+
+      if (current.includeIntraday && focusTarget?.code === current.code) {
+        const iRes = await market.getIntraday({
+          code: current.code,
+          days: current.days,
+          forceRefresh: true,
+        });
+        if (iRes.data.points.length > 0) {
+          intradayListeners.forEach((cb) =>
+            cb({ code: current.code, days: current.days, series: iRes.data }),
+          );
+        }
+      }
+    } catch {
+      // Keep quiet during transient carrier blips
+    }
+  };
+
+  const startFocusPoll = () => {
+    stopFocusPoll();
+    if (!focusTarget || !appActive || document.hidden) return;
+    emitStatus({
+      mode: 'fallback-poll',
+      activeCode: focusTarget.code,
+      includeIntraday: focusTarget.includeIntraday,
+      days: focusTarget.days,
+      connected: true,
+    });
+    void runFocusTick();
+    focusTimer = window.setInterval(() => void runFocusTick(), 3500);
+  };
+
+  if (Capacitor.isNativePlatform()) {
+    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      appActive = isActive;
+      if (!isActive) {
+        stopFocusPoll();
+        if (focusTarget) emitStatus({ mode: 'paused', connected: false });
+      } else if (focusTarget) {
+        startFocusPoll();
+      }
+    });
+  }
+
+  const staticUpdateState: UpdateState = {
+    status: 'up-to-date',
+    currentVersion: MOBILE_APP_VERSION,
+    coreVersion: MOBILE_APP_VERSION,
+    hotVersion: null,
+    latestVersion: MOBILE_APP_VERSION,
+    mode: 'none',
+    releaseNotes: '',
+    publishedAt: null,
+    releaseUrl: 'https://github.com/Leemuss/FinDock/releases/latest',
+    assetName: null,
+    assetSize: null,
+    downloadProgress: 0,
+    downloadedBytes: 0,
+    totalBytes: 0,
+    downloadedFilePath: null,
+    error: null,
+    checkedAtUtc: null,
+  };
+
+  const api: FinDockApi = {
+    getPlatform: () => Capacitor.getPlatform() as ReturnType<FinDockApi['getPlatform']>,
+    getAppVersion: async () => MOBILE_APP_VERSION,
+    minimizeWindow: async () => {
+      if (Capacitor.isNativePlatform()) await CapacitorApp.minimizeApp();
+    },
+    toggleMaximizeWindow: async () => false,
+    closeWindow: async () => {
+      if (Capacitor.isNativePlatform()) await CapacitorApp.minimizeApp();
+    },
+    quitApp: async () => {
+      if (Capacitor.isNativePlatform()) await CapacitorApp.exitApp();
+    },
+    isWindowMaximized: async () => false,
+    onWindowMaximizedChanged: () => () => {},
+    openExternalUrl: async (url: string) => {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    },
+    openDataDirectory: async () => {},
+
+    getSettings: async () => storage.getSettings(),
+    saveSettings: async (patch) => storage.saveSettings(patch),
+    getDataDirectory: async () => storage.dataDir,
+    getDiagnostics: async () => logger.getRecent(),
+    clearCache: async () => storage.clearCache(),
+    exportBackup: async () => {
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const filename = `findock-backup-${stamp}.json`;
+      triggerBrowserJsonDownload(filename, storage.buildBackupPayload());
+      logger.info('storage', 'Exported FinDock JSON backup');
+      return { canceled: false, filePath: filename };
+    },
+    importBackup: async () => {
+      const content = await pickBrowserJsonFile();
+      if (!content) return { canceled: true };
+      const summary = await storage.importBackupJson(content);
+      logger.info('storage', 'Imported FinDock JSON backup');
+      return { canceled: false, summary };
+    },
+    importLegacyDataDir: async () => ({ canceled: true }),
+
+    getWatchlist: async () => storage.getWatchlist(),
+    saveWatchlist: async (codes) => storage.saveWatchlist(codes),
+    getHoldings: async () => storage.getHoldings(),
+    saveHoldings: async (holdings) => storage.saveHoldings(holdings),
+
+    getOverview: async (force = false) => {
+      const [indices, globalIndices, breadth, sectors] = await Promise.all([
+        market.getMarketIndices(force),
+        market.getGlobalIndices(force),
+        market.getMarketBreadth(force),
+        market.getSectorPerformances(force),
+      ]);
+      return { indices, globalIndices, breadth, sectors };
+    },
+    getSectorConstituents: (params) => market.getSectorConstituents(params),
+    getGlobalMarket: async (force = false) => {
+      const [indices, usHot, hkHot, chinaAdr] = await Promise.all([
+        market.getGlobalIndices(force),
+        market.getGlobalHotStocks('us', force),
+        market.getGlobalHotStocks('hk', force),
+        market.getGlobalHotStocks('china-adr', force),
+      ]);
+      return { indices, usHot, hkHot, chinaAdr };
+    },
+    getGlobalIndices: (force = false) => market.getGlobalIndices(force),
+    getNews: (count = 45, force = false) => market.getNews(count, force),
+    getQuotes: (codes, force = false) => market.getQuotes(codes, force),
+    searchAssets: (query) => market.searchAssets(query),
+    getCandles: (params) => market.getCandles(params),
+    getIntraday: (params) => market.getIntraday(params),
+    getFundDetail: (identifier, force = false) => market.getFundDetail(identifier, force),
+
+    getIndexCatalog: async () => indexSvc.getCatalogOverview(),
+    getIndexHistory: (instrumentId, force = false) => indexSvc.getHistory(instrumentId, force),
+    searchIndexCandidates: (query) => indexSvc.searchCandidates(query),
+    verifyIndexCandidate: (candidateKey) => indexSvc.verifyCandidate(candidateKey),
+    addVerifiedIndex: (verification) => storage.addIndexCatalogEntry(verification.entry),
+    removeCustomIndex: (instrumentId) => storage.removeIndexCatalogEntry(instrumentId),
+
+    searchSecurityAnalysis: (query) => securitySvc.search(query),
+    getSecurityHistory: (asset, force = false) => securitySvc.getHistory(asset, force),
+
+    getUpdateState: async () => staticUpdateState,
+    checkForUpdates: async () => ({
+      ...staticUpdateState,
+      lastCheckedAt: new Date().toISOString(),
+    }),
+    downloadUpdate: async () => staticUpdateState,
+    applyUpdate: async () => ({ applied: false, message: '请前往 GitHub Releases 下载最新 Android APK。' }),
+    rollbackHotUpdate: async () => staticUpdateState,
+    onUpdateStateChanged: () => () => {},
+
+    subscribeRealtime: async (params) => {
+      if (!params.code || isMutualFundId(params.code)) {
+        focusTarget = null;
+        stopFocusPoll();
+        return emitStatus({ mode: 'idle', activeCode: null, connected: false });
+      }
+      const days: 1 | 5 = params.days === 5 ? 5 : 1;
+      const includeIntraday = Boolean(params.includeIntraday);
+      if (
+        focusTarget &&
+        focusTarget.code === params.code &&
+        focusTarget.includeIntraday === includeIntraday &&
+        focusTarget.days === days &&
+        focusTimer !== null
+      ) {
+        return { ...streamStatus };
+      }
+      if (focusTarget?.code !== params.code) {
+        lastPrice = null;
+      }
+      focusTarget = { code: params.code, includeIntraday, days };
+      startFocusPoll();
+      return { ...streamStatus };
+    },
+    unsubscribeRealtime: async () => {
+      focusTarget = null;
+      lastPrice = null;
+      stopFocusPoll();
+      return emitStatus({ mode: 'idle', activeCode: null, connected: false });
+    },
+    getRealtimeStatus: async () => ({ ...streamStatus }),
+    onRealtimeQuote: (cb) => {
+      quoteListeners.add(cb);
+      return () => quoteListeners.delete(cb);
+    },
+    onRealtimeIntraday: (cb) => {
+      intradayListeners.add(cb);
+      return () => intradayListeners.delete(cb);
+    },
+    onRealtimeStatus: (cb) => {
+      statusListeners.add(cb);
+      return () => statusListeners.delete(cb);
+    },
+
+    getStockDeals: (code, count = 60, force = false) => screener.getStockDeals(code, count, force),
+    getStockCapitalFlow: (code, force = false) => screener.getStockCapitalFlow(code, force),
+    screenStocks: (criteria, force = false) => screener.screenStocks(criteria, force),
+    getDailyMarketData: (params) => screener.getDailyMarketData(params),
+  };
+
+  window.finDockApi = api;
+  logger.info('mobile', `FinDock Mobile Runtime initialized (${Capacitor.getPlatform()})`);
+}

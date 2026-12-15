@@ -12,10 +12,10 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
 function resolveDefaultFetch(): FetchLike {
-  if (typeof process !== 'undefined' && process.versions?.electron) {
+  if (typeof window === 'undefined' && typeof process !== 'undefined' && process.versions?.electron) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const electron = require('electron') as { net?: { fetch?: FetchLike } };
+      const dynamicRequire = Function('return require')() as (id: string) => unknown;
+      const electron = dynamicRequire('electron') as { net?: { fetch?: FetchLike } };
       if (electron?.net?.fetch) {
         return electron.net.fetch.bind(electron.net);
       }

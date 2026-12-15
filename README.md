@@ -6,7 +6,7 @@
 
 **克制、顺滑的跨平台全球股市、A 股与基金只读行情工作台 · SSE 实时推送 · 14 周期专业 K 线 · 逐笔主力资金流 · 多因子综合选股 · ±1.5σ 对数回归通道**
 
-*Open-source, read-only macOS & Windows global stock, world index, A-share & mutual fund desktop workbench featuring SSE real-time streaming, 14-period K-line charts, intraday tape & main-force capital flow, multi-factor stock screener, 7-tab daily market data center & ±1.5σ log-regression channels.*
+*Open-source, read-only macOS, Windows & Android global stock, world index, A-share & mutual fund workbench featuring SSE real-time streaming, 14-period K-line charts, intraday tape & main-force capital flow, multi-factor stock screener, 7-tab daily market data center & ±1.5σ log-regression channels.*
 
 <p>
   <a href="https://leemuss.github.io/FinDock/">
@@ -19,7 +19,7 @@
     <img src="https://img.shields.io/github/downloads/Leemuss/FinDock/total?style=for-the-badge&label=Downloads&color=0ea5e9" alt="Downloads" />
   </a>
   <a href="https://github.com/Leemuss/FinDock/blob/main/package.json">
-    <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
+    <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Android-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
   </a>
   <a href="https://github.com/Leemuss/FinDock">
     <img src="https://img.shields.io/badge/License-MIT-6366f1?style=for-the-badge" alt="MIT License" />
@@ -50,7 +50,7 @@
 
 ## 🖼️ 实机界面一览
 
-FinDock 原生适配 **Apple HIG 独立明暗双主题**（浅色 / 深色 / 跟随系统），以下均为 `v1.4.1` 实机运行截图：
+FinDock 原生适配 **Apple HIG 独立明暗双主题**（浅色 / 深色 / 跟随系统）及 **Android 移动端触控交互**，以下均为 `v1.5.0` 实机运行截图：
 
 <table>
   <tr>
@@ -109,20 +109,22 @@ FinDock 原生适配 **Apple HIG 独立明暗双主题**（浅色 / 深色 / 跟
 | **K 线看盘** | 周期少、指标遮挡或缩放卡顿 | **14 周期高分 Canvas 图表引擎**：分时/五日/日/周/月/季/半年/年及 1~120 分钟 K 线、独立均线与复权条、3×3 动态着色盘口、防遮挡浮窗与全序列 VOL/MACD/KDJ/RSI/BOLL |
 | **长周期量化** | 少有全收益对数回归通道工具 | **内置中证红利全收益 H00922 与核验目录**：±1.5σ 对数回归通道、复利年化/月化/周化、个股局部通道与双侧阶段观察 |
 | **隐私与安全** | 强制注册、持仓上传云端 | **100% 本地只读**：不连券商、不传云端、支持份额/金额/盈亏/合计分别掩码、脱敏日志、原子 JSON 落盘 |
-| **开放透明** | 闭源收费插件 | **MIT 开源免费**：Electron + React + TypeScript 构建，数据完全掌握在用户本机 |
+| **多端覆盖** | 电脑与手机端数据割裂、需中转服务器 | **macOS + Windows + Android 三端纯本地直连**：桌面原生毛玻璃窗口 + Android 原生 Capacitor APK（底层直连行情源无跨域/无代理、底部导航栏、双指捏合缩放 K 线、与桌面端 100% 互通的 SHA-256 备份） |
+| **开放透明** | 闭源收费插件 | **MIT 开源免费**：Electron + Capacitor + React + TypeScript 构建，数据完全掌握在用户本机 |
 
 ---
 
-## 📦 全平台下载（v1.4.1）
+## 📦 全平台下载（v1.5.0）
 
-> 官网直链与 GitHub Releases 同步发布，应用内已内置 **版本热更新**（启动自动检测，支持极速热补丁与完整安装包一键升级）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
+> 官网直链与 GitHub Releases 同步发布，桌面端内置 **版本热更新**，Android 端提供独立签名 APK 直装（纯本地直连行情源，无需代理服务器）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.4.1-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.4.1/FinDock-1.4.1-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.4.1-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.4.1/FinDock-1.4.1-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.4.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.4.1/FinDock-Setup-1.4.1.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.4.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.4.1/FinDock-Portable-1.4.1.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.5.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.5.0/FinDock-1.5.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.5.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.5.0/FinDock-1.5.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.5.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.5.0/FinDock-Setup-1.5.0.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.5.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.5.0/FinDock-Portable-1.5.0.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 通用签名直装版 (APK) | [FinDock-1.5.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.5.0/FinDock-1.5.0-android.apk) | 纯本地原生直连、底部导航、双指捏合缩放 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -179,6 +181,7 @@ npm run dev          # 热重载开发模式
 npm run start        # 构建并直接启动桌面应用
 npm run package:win  # 打包 Windows NSIS 安装版 + Portable 绿色版
 npm run package:mac  # 打包 macOS Apple Silicon + Intel DMG / ZIP
+npm run cap:sync     # 同步前端构建到 android/ 原生 Capacitor 工程（可通过 Android Studio / GitHub Actions 编译 APK）
 ```
 
 ---
@@ -196,7 +199,7 @@ npm run package:mac  # 打包 macOS Apple Silicon + Intel DMG / ZIP
 
 ## 🇺🇸 English Overview
 
-**FinDock** is an open-source, cross-platform (**macOS & Windows**) read-only desktop workstation for **37 world stock indices, US/HK/global equities, China A-shares, ETFs, and mutual funds**, built with **Electron 34 + React 18 + TypeScript 5.7 + Vite 6 + Vitest 3**.
+**FinDock** is an open-source, cross-platform (**macOS, Windows & Android**) read-only workstation for **37 world stock indices, US/HK/global equities, China A-shares, ETFs, and mutual funds**, built with **Electron 34 + Capacitor 6 + React 18 + TypeScript 5.7 + Vite 6 + Vitest 3**.
 
 - **Global Markets & 37 World Indices**: Americas (DJIA, S&P 500, NASDAQ, NDX100, TSX, BVSP, MXX), APAC & HK/TW (HSI, HSTECH, N225, KOSPI, TWII, SENSEX, STI, AS51, VNINDEX, JKSE), Europe (FTSE 100, DAX 30, CAC 40, Euro Stoxx 50, SMI, AEX, IBEX 35, FTSE MIB, RTS), China A-shares, plus US/HK/China ADR leaderboards and global ticker search.
 
@@ -208,7 +211,7 @@ npm run package:mac  # 打包 macOS Apple Silicon + Intel DMG / ZIP
 - **macOS Quick Look Inspector, Sector Drill-Down & Dual-Mode Hot Updates**: Click any stock in screener, daily data, or sector constituents to inspect in a frosted Quick Look sheet (`‹ 1 / N ›` stepper & `Esc` close) without losing pagination/scroll context; SHA-256 verified hot patches & installer downloader built in.
 - **Privacy First & Zero Cloud**: 100% local atomic JSON storage, granular holding privacy masks, SHA-256 verified backups, and zero telemetry.
 
-> **Search Keywords / 标签**：`FinDock` `财坞` `开源看盘软件` `macOS股票软件` `Windows行情客户端` `A股看盘` `美股行情` `港股行情` `美股粉单` `全球股指` `SSE实时行情` `14周期K线图` `分时逐笔成交` `主力资金流向` `综合选股` `涨停复盘` `龙虎榜` `大宗交易` `每日ETF` `中证红利全收益` `对数回归通道` `公募基金净值` `桌面热更新` `Electron Finance` `Stock Screener` `Open-Source Stock Workbench`
+> **Search Keywords / 标签**：`FinDock` `财坞` `开源看盘软件` `macOS股票软件` `Windows行情客户端` `Android看盘APK` `A股看盘` `美股行情` `港股行情` `美股粉单` `全球股指` `SSE实时行情` `14周期K线图` `分时逐笔成交` `主力资金流向` `综合选股` `涨停复盘` `龙虎榜` `大宗交易` `每日ETF` `中证红利全收益` `对数回归通道` `公募基金净值` `桌面热更新` `Electron Finance` `Android Stock App` `Stock Screener` `Open-Source Stock Workbench`
 
 ---
 

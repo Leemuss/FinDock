@@ -41,6 +41,7 @@ export const RegressionChannelChart: React.FC<RegressionChannelChartProps> = ({
   const [locateText, setLocateText] = useState('');
   const [locateMsg, setLocateMsg] = useState('');
   const dragRef = useRef({ active: false, startX: 0, origStart: 0 });
+  const pinchRef = useRef<{ active: boolean; startDist: number }>({ active: false, startDist: 0 });
 
   useEffect(() => {
     setViewport({ start: 0, count: Math.max(1, total) });
@@ -587,6 +588,34 @@ export const RegressionChannelChart: React.FC<RegressionChannelChartProps> = ({
             const rect = e.currentTarget.getBoundingClientRect();
             const anchor = Math.max(0, Math.min(1, (e.clientX - rect.left - padLeft) / plotW));
             zoom(e.deltaY < 0 ? 0.8 : 1.25, anchor);
+          }}
+          onTouchStart={(e) => {
+            if (e.touches.length === 2 && total > 20) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              pinchRef.current = { active: true, startDist: Math.max(12, Math.hypot(dx, dy)) };
+              dragRef.current.active = false;
+            }
+          }}
+          onTouchMove={(e) => {
+            if (e.touches.length === 2 && pinchRef.current.active && total > 20) {
+              const dx = e.touches[0].clientX - e.touches[1].clientX;
+              const dy = e.touches[0].clientY - e.touches[1].clientY;
+              const dist = Math.max(12, Math.hypot(dx, dy));
+              const ratio = pinchRef.current.startDist / dist;
+              if (Math.abs(ratio - 1) >= 0.08) {
+                const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const anchor = Math.max(0, Math.min(1, (midX - rect.left - padLeft) / plotW));
+                zoom(ratio, anchor);
+                pinchRef.current.startDist = dist;
+              }
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (e.touches.length < 2) {
+              pinchRef.current.active = false;
+            }
           }}
         />
 

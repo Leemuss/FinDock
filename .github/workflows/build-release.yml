@@ -1,4 +1,4 @@
-name: CI & Cross-Platform Release (Windows + macOS)
+name: CI & Cross-Platform Release (Windows + macOS + Android)
 
 on:
   push:
@@ -48,15 +48,6 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
-      - name: Build lightweight hot-update bundle
-        run: node scripts/build-hot-bundle.cjs
-      - name: Upload hot-update bundle artifact
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
-        with:
-          name: findock-hot-bundle
-          path: release/findock-hot-bundle-*.json.gz
-          retention-days: 7
       - name: Package macOS DMG & ZIP (arm64 + x64)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -82,15 +73,6 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
-      - name: Build lightweight hot-update bundle
-        run: node scripts/build-hot-bundle.cjs
-      - name: Upload hot-update bundle artifact
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v4
-        with:
-          name: findock-hot-bundle
-          path: release/findock-hot-bundle-*.json.gz
-          retention-days: 7
       - name: Package Windows NSIS & Portable (x64)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -103,8 +85,70 @@ jobs:
             release/*.exe
           retention-days: 7
 
+  build-android:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: npm ci
+      - run: npm run build:renderer
+      - name: Sync Capacitor Android assets
+        run: npx cap sync android
+      - name: Build signed Android Release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD_SECRET: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          VERSION_CODE=$(node -p "const p = require('./package.json').version.split('.').map(Number); (p[0]||1)*10000 + (p[1]||0)*100 + (p[2]||0)")
+          KS_PATH="/tmp/findock-release.keystore"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD_SECRET"
+            KEY_ALIAS="$ANDROID_KEY_ALIAS_SECRET"
+            KEY_PASS="$ANDROID_KEY_PASSWORD_SECRET"
+          else
+            KS_PASS="findock-open-release"
+            KEY_ALIAS="findock"
+            KEY_PASS="findock-open-release"
+            keytool -genkeypair -v -keystore "$KS_PATH" -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=FinDock, OU=OpenSource, O=FinDock, L=Shanghai, S=Shanghai, C=CN"
+          fi
+          export ANDROID_KEYSTORE_PATH="$KS_PATH"
+          export ANDROID_KEYSTORE_PASSWORD="$KS_PASS"
+          export ANDROID_KEY_ALIAS="$KEY_ALIAS"
+          export ANDROID_KEY_PASSWORD="$KEY_PASS"
+          export FINDOCK_VERSION_NAME="$VERSION"
+          export FINDOCK_VERSION_CODE="$VERSION_CODE"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cd ..
+          mkdir -p release
+          cp android/app/build/outputs/apk/release/app-release.apk "release/FinDock-${VERSION}-android.apk"
+          ls -lh "release/FinDock-${VERSION}-android.apk"
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: findock-android
+          path: release/FinDock-*-android.apk
+          retention-days: 7
+
   publish-release:
-    needs: [build-macos, build-windows]
+    needs: [build-macos, build-windows, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -119,6 +163,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: findock-windows
+          path: release-assets
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: findock-android
           path: release-assets
       - name: Download hot-update bundle
         uses: actions/download-artifact@v4

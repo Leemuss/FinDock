@@ -27,7 +27,7 @@ import {
   toEastMoneySecId,
 } from '../shared/domain/assetIdentifier';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
-import { DiagnosticLogger } from './logger';
+import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
 
 const XUANGU_FIELDS = [

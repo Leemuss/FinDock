@@ -1,10 +1,10 @@
 {
   "name": "findock",
-  "version": "1.4.1",
-  "minCoreVersion": "1.4.0",
+  "version": "1.5.0",
+  "minCoreVersion": "1.5.0",
   "author": "Leemuss",
   "license": "MIT",
-  "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only global stock, world index, A-share & mutual fund desktop workstation with SSE realtime quotes, 14-period K-line charts, intraday order-flow, multi-factor screener, daily data center and log-regression channels",
+  "description": "FinDock 财坞 — Cross-platform (macOS, Windows & Android) read-only global stock, world index, A-share & mutual fund workstation with SSE realtime quotes, 14-period K-line charts, intraday order-flow, multi-factor screener, daily data center and log-regression channels",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "concurrently -k \"npm run dev:renderer\" \"npm run dev:main\"",
@@ -20,10 +20,15 @@
     "bundle:hot": "node scripts/build-hot-bundle.cjs",
     "package": "npm run build && electron-builder",
     "package:win": "npm run build && electron-builder --win",
-    "package:mac": "npm run build && electron-builder --mac"
+    "package:mac": "npm run build && electron-builder --mac",
+    "cap:sync": "npm run build:renderer && cap sync android"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/app": "^6.0.2",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/status-bar": "^6.0.2",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",

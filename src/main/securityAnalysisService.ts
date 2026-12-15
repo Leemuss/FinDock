@@ -14,9 +14,9 @@ import {
   normalizeIndexSeries,
 } from '../shared/domain/logRegression';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
-import { DiagnosticLogger } from './logger';
+import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
-import { StorageService } from './storageService';
+import type { StorageService } from './storageService';
 
 const MAX_POINTS = 1500;
 const NAV_IDENTITY_RE = /\bvar\s+fS_code\s*=\s*"([0-9]{6})"\s*;/;

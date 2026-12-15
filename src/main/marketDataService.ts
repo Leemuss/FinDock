@@ -43,9 +43,9 @@ import {
 } from '../shared/domain/assetIdentifier';
 import { calculateBreadthFromExchangeTotals } from '../shared/domain/marketBreadth';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
-import { DiagnosticLogger } from './logger';
+import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
-import { StorageService } from './storageService';
+import type { StorageService } from './storageService';
 
 export const KLINE_PERIOD_MAP: Record<Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>, number> = {
   day: 101,

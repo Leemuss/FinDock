@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { installMobileFinDockApi } from './mobile/capacitorRuntime';
 import './styles.css';
+
+// Bootstrap Capacitor Android / Web runtime automatically when Electron preload is absent
+installMobileFinDockApi();
 
 interface BoundaryState {
   error: Error | null;

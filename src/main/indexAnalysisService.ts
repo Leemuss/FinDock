@@ -14,13 +14,14 @@ import {
 import {
   ALL_VERIFIED_INDICES,
   BUILT_IN_INDICES,
+  computeIndexFingerprint,
   findVerifiedIndex,
   searchLocalVerifiedIndices,
 } from '../shared/domain/verifiedIndices';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
-import { DiagnosticLogger } from './logger';
+import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
-import { computeIndexFingerprint, StorageService } from './storageService';
+import type { StorageService } from './storageService';
 
 function formatCompactDate(iso: string): string {
   return iso.replace(/-/g, '');

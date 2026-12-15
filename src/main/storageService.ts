@@ -22,10 +22,13 @@ import {
 } from '../shared/types';
 import { normalizeAssetIdentifier } from '../shared/domain/assetIdentifier';
 import {
+  computeIndexFingerprint,
   findVerifiedIndex,
-  getIndexFingerprintPayload,
   isBuiltInIndex,
+  sha256Hex,
 } from '../shared/domain/verifiedIndices';
+
+export { computeIndexFingerprint };
 
 export const DEFAULT_WATCHLIST: string[] = ['600519', '000001', '510300', '159915'];
 
@@ -109,19 +112,9 @@ function sanitizeFileKey(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
 }
 
-export function computeIndexFingerprint(instrumentId: string): string {
-  const def = findVerifiedIndex(instrumentId);
-  if (!def) return '';
-  return crypto
-    .createHash('sha256')
-    .update(getIndexFingerprintPayload(def), 'utf-8')
-    .digest('hex')
-    .toUpperCase();
-}
-
 export function computeBackupChecksum(backup: Omit<FinDockBackup, 'checksum'>): string {
   const payload = JSON.stringify({ ...backup, checksum: '' });
-  return crypto.createHash('sha256').update(payload, 'utf-8').digest('hex').toUpperCase();
+  return sha256Hex(payload);
 }
 
 function pickProp<T = unknown>(obj: Record<string, unknown>, ...keys: string[]): T | undefined {

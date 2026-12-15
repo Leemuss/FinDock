@@ -50,6 +50,7 @@ import { HoldingsView } from './components/HoldingsView';
 import { IndexAnalysisView } from './components/IndexAnalysisView';
 import { IndexQuotesView } from './components/IndexQuotesView';
 import { MarketOverviewView } from './components/MarketOverviewView';
+import { MobileNavBar } from './components/MobileNavBar';
 import { NewsView } from './components/NewsView';
 import { SectorDetailView } from './components/SectorDetailView';
 import { SecurityAnalysisView } from './components/SecurityAnalysisView';
@@ -58,6 +59,7 @@ import { StockQuickLookModal } from './components/StockQuickLookModal';
 import { StockScreenerView } from './components/StockScreenerView';
 import { UpdateModal } from './components/UpdateModal';
 import { WatchlistView } from './components/WatchlistView';
+import { registerAndroidBackHandler, syncNativeStatusBar } from './mobile/capacitorRuntime';
 import { formatClockTime } from './utils/format';
 
 interface ToastState {
@@ -185,10 +187,11 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.4.1');
+  const [appVersion, setAppVersion] = useState('1.5.0');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [quickLook, setQuickLook] = useState<{
     code: string;
     siblingCodes?: string[];
@@ -225,6 +228,7 @@ export const App: React.FC = () => {
 
   const platform = useMemo(() => window.finDockApi.getPlatform(), []);
   const isMac = platform === 'darwin';
+  const isWindows = platform === 'win32';
   const modKey = isMac ? '⌘' : 'Ctrl+';
 
   const tradingSession = useMemo(() => {
@@ -327,7 +331,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.4.1'),
+        window.finDockApi.getAppVersion().catch(() => '1.5.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
         window.finDockApi.getRealtimeStatus().catch(() => null),
@@ -523,11 +527,43 @@ export const App: React.FC = () => {
       document.documentElement.dataset.theme = next;
       document.documentElement.dataset.density = settings.fontDensity;
       setResolvedTheme(next);
+      void syncNativeStatusBar(next);
     };
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, [settings.theme, settings.fontDensity]);
+
+  // Android hardware back button layered unwind (Sheet -> QuickLook -> SubView -> Overview -> Minimize)
+  useEffect(() => {
+    return registerAndroidBackHandler(() => {
+      if (mobileMoreOpen) {
+        setMobileMoreOpen(false);
+        return true;
+      }
+      if (quickLook) {
+        setQuickLook(null);
+        return true;
+      }
+      if (updateModalOpen) {
+        setUpdateModalOpen(false);
+        return true;
+      }
+      if (activeFundDetailId) {
+        setActiveFundDetailId(null);
+        return true;
+      }
+      if (activeSector) {
+        setActiveSector(null);
+        return true;
+      }
+      if (page !== 'overview') {
+        setPage('overview');
+        return true;
+      }
+      return false;
+    });
+  }, [mobileMoreOpen, quickLook, updateModalOpen, activeFundDetailId, activeSector, page]);
 
   // Desktop keyboard shortcuts (Cmd/Ctrl+1..9, 0, ,, R)
   useEffect(() => {
@@ -827,7 +863,10 @@ export const App: React.FC = () => {
       <main className="main-area">
         <header className="topbar">
           <div className="topbar-left">
-            <Activity size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <span className="mobile-brand-mark">
+              <FinDockLogo size={24} />
+            </span>
+            <Activity size={16} className="desktop-topbar-icon" style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <span className="topbar-title">
               {activeFundDetailId
                 ? '场外基金详情'
@@ -872,7 +911,7 @@ export const App: React.FC = () => {
               />
             </button>
 
-            {!isMac && (
+            {isWindows && (
               <div className="win-controls">
                 <button
                   type="button"
@@ -1125,7 +1164,7 @@ export const App: React.FC = () => {
         />
       )}
 
-      {toast && (
+          {toast && (
         <div className="toast-container">
           <div className="toast-pill">
             <span
@@ -1143,6 +1182,30 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
+
+      <MobileNavBar
+        page={page}
+        moreOpen={mobileMoreOpen}
+        onToggleMore={setMobileMoreOpen}
+        onSelectPage={(nextPage) => {
+          setActiveFundDetailId(null);
+          setActiveSector(null);
+          setPage(nextPage);
+          if (contentScrollRef.current) contentScrollRef.current.scrollTop = 0;
+        }}
+        theme={settings.theme}
+        onCycleTheme={handleCycleTheme}
+        statusLabel={
+          streamStatus?.connected && streamStatus.activeCode
+            ? streamStatus.mode === 'sse'
+              ? 'SSE 实时'
+              : '实时刷新'
+            : tradingSession.label
+        }
+        isLive={Boolean(
+          (streamStatus?.connected && streamStatus.activeCode) || tradingSession.isLive,
+        )}
+      />
     </div>
   );
 };

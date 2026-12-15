@@ -126,6 +126,7 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     startX: 0,
     origStart: 0,
   });
+  const pinchRef = useRef<{ active: boolean; lastDist: number }>({ active: false, lastDist: 0 });
 
   useEffect(() => {
     if (!periodMenuOpen && !adjustMenuOpen) return;
@@ -1016,6 +1017,35 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     zoom(e.deltaY < 0 ? 0.82 : 1.22, anchor);
   };
 
+  const onTouchStart = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchRef.current = { active: true, lastDist: Math.hypot(dx, dy) };
+      dragRef.current.active = false;
+    }
+  };
+
+  const onTouchMove = (e: React.TouchEvent<HTMLCanvasElement>) => {
+    if (e.touches.length === 2 && pinchRef.current.active) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      if (pinchRef.current.lastDist > 12 && Math.abs(dist - pinchRef.current.lastDist) > 10) {
+        const factor = pinchRef.current.lastDist / Math.max(12, dist);
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const rect = e.currentTarget.getBoundingClientRect();
+        const anchor = Math.max(0, Math.min(1, (midX - rect.left - padLeft) / plotWidth));
+        zoom(Math.max(0.75, Math.min(1.3, factor)), anchor);
+        pinchRef.current.lastDist = dist;
+      }
+    }
+  };
+
+  const onTouchEnd = () => {
+    pinchRef.current.active = false;
+  };
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (totalCount === 0) return;
     if (e.key === 'Escape') {
@@ -1394,6 +1424,9 @@ export const MarketChart: React.FC<MarketChartProps> = ({
             }
           }}
           onWheel={onWheel}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
         />
 
         {tooltipInfo && (

@@ -834,7 +834,7 @@ export type DailyDataPayload =
   | { tab: 'etf'; total: number; page: number; pageSize: number; items: DailyEtfItem[] };
 
 export interface FinDockApi {
-  getPlatform: () => NodeJS.Platform;
+  getPlatform: () => NodeJS.Platform | 'ios' | 'web';
   getAppVersion: () => Promise<string>;
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;

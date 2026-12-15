@@ -112,7 +112,8 @@ function sdCandle(px, py, cx, bodyTop, bodyBottom, wickTop, wickBottom, halfW) {
   return Math.min(dBody, dWick);
 }
 
-function renderFinDockPng(size, samples = 3) {
+function renderFinDockPng(size, samples = 3, opts = {}) {
+  const { round = false, adaptiveForeground = false } = opts;
   const rgba = new Uint8Array(size * size * 4);
   const invSamples2 = 1 / (samples * samples);
   const scale = 64 / size;
@@ -126,10 +127,18 @@ function renderFinDockPng(size, samples = 3) {
 
       for (let sy = 0; sy < samples; sy++) {
         for (let sx = 0; sx < samples; sx++) {
-          const px = (x + (sx + 0.5) / samples) * scale;
-          const py = (y + (sy + 0.5) / samples) * scale;
+          let px = (x + (sx + 0.5) / samples) * scale;
+          let py = (y + (sy + 0.5) / samples) * scale;
 
-          const dBox = sdRoundedBox(px, py, 32, 32, 28.8, 28.8, 13.5);
+          if (adaptiveForeground) {
+            // Map 108dp adaptive canvas so 64x64 artwork sits comfortably inside the 66dp safe zone
+            px = 32 + (px - 32) / 0.64;
+            py = 32 + (py - 32) / 0.64;
+          }
+
+          const dBox = round
+            ? Math.hypot(px - 32, py - 32) - 29.6
+            : sdRoundedBox(px, py, 32, 32, 28.8, 28.8, 13.5);
           if (dBox > 0) continue;
 
           // Deep financial navy -> Apple blue -> cyan-teal gradient
@@ -294,3 +303,32 @@ const icoEntries = icoSizes.map((s) => ({
 const icoBuf = buildIcoFromPngs(icoEntries);
 fs.writeFileSync(path.join(buildDir, 'icon.ico'), icoBuf);
 console.log(`  -> build/icon.ico (${icoBuf.length} bytes, sizes: ${icoSizes.join(',')})`);
+
+// Android mipmap launcher icons (mdpi -> xxxhdpi) when android/ project exists
+const androidResDir = path.resolve(__dirname, '../android/app/src/main/res');
+if (fs.existsSync(androidResDir)) {
+  const androidDensities = [
+    { dir: 'mipmap-mdpi', legacy: 48, fg: 108 },
+    { dir: 'mipmap-hdpi', legacy: 72, fg: 162 },
+    { dir: 'mipmap-xhdpi', legacy: 96, fg: 216 },
+    { dir: 'mipmap-xxhdpi', legacy: 144, fg: 324 },
+    { dir: 'mipmap-xxxhdpi', legacy: 192, fg: 432 },
+  ];
+  for (const d of androidDensities) {
+    const outDir = path.join(androidResDir, d.dir);
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, 'ic_launcher.png'), renderFinDockPng(d.legacy, 2));
+    fs.writeFileSync(
+      path.join(outDir, 'ic_launcher_round.png'),
+      renderFinDockPng(d.legacy, 2, { round: true }),
+    );
+    fs.writeFileSync(
+      path.join(outDir, 'ic_launcher_foreground.png'),
+      renderFinDockPng(d.fg, 2, { adaptiveForeground: true }),
+    );
+  }
+  const drawableDir = path.join(androidResDir, 'drawable');
+  fs.mkdirSync(drawableDir, { recursive: true });
+  fs.writeFileSync(path.join(drawableDir, 'splash_icon.png'), renderFinDockPng(160, 2));
+  console.log('  -> android/app/src/main/res/mipmap-*/ic_launcher*.png + drawable/splash_icon.png');
+}

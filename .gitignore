@@ -10,3 +10,5 @@ AGENTS.md
 Thumbs.db
 .env
 .env.local
+*.keystore
+*.jks

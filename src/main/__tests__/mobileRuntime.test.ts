@@ -1,0 +1,123 @@
+import crypto from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { computeIndexFingerprint, sha256Hex } from '../../shared/domain/verifiedIndices';
+import {
+  computeBackupChecksum,
+  computeIndexFingerprint as storageFingerprint,
+} from '../storageService';
+import {
+  KeyValueStore,
+  MobileStorageAdapter,
+  computeMobileBackupChecksum,
+} from '../../renderer/mobile/mobileStorage';
+import { base64ToBytes } from '../../renderer/mobile/capacitorRuntime';
+
+function createMemoryStore(): KeyValueStore {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
+}
+
+describe('Mobile Runtime & Zero-Node Core Compatibility', () => {
+  it('computes pure-JS SHA-256 identically to Node crypto across ASCII, boundary, and UTF-8 strings', () => {
+    const samples = [
+      '',
+      'abc',
+      'a'.repeat(55),
+      'a'.repeat(56),
+      'a'.repeat(64),
+      'a'.repeat(128),
+      'FinDock 财坞 — 上证指数 000001 / 中证红利低波动 H30269',
+      JSON.stringify({
+        version: 1,
+        watchlist: ['600519', 'global:105.NVDA', 'global:116.00700'],
+        chinese: '主力净流入',
+      }),
+    ];
+
+    for (const s of samples) {
+      const expected = crypto.createHash('sha256').update(s, 'utf8').digest('hex').toUpperCase();
+      expect(sha256Hex(s)).toBe(expected);
+    }
+  });
+
+  it('keeps computeIndexFingerprint identical between shared domain and desktop storageService', () => {
+    for (const id of ['csi:H00922:total-return', 'csi:000922:price']) {
+      expect(computeIndexFingerprint(id)).toBe(storageFingerprint(id));
+      expect(computeIndexFingerprint(id)).toMatch(/^[0-9A-F]{64}$/);
+    }
+  });
+
+  it('decodes base64-encoded GBK Tencent quote bytes without Mojibake', () => {
+    // GBK bytes for "上证指数": C9 CF D6 A4 D6 B8 CA FD
+    const gbkBytes = Uint8Array.from([
+      ...Array.from('v_sh000001="1~').map((c) => c.charCodeAt(0)),
+      0xc9,
+      0xcf,
+      0xd6,
+      0xa4,
+      0xd6,
+      0xb8,
+      0xca,
+      0xfd,
+      ...Array.from('~000001~3388.45";').map((c) => c.charCodeAt(0)),
+    ]);
+    const b64 = Buffer.from(gbkBytes).toString('base64');
+    const decodedBytes = base64ToBytes(b64);
+    const text = new TextDecoder('gbk').decode(decodedBytes);
+    expect(text).toContain('上证指数');
+    expect(text).toContain('3388.45');
+  });
+
+  it('persists watchlist, holdings, settings and verifies cross-platform SHA-256 JSON backups', async () => {
+    const store = createMemoryStore();
+    const adapter1 = new MobileStorageAdapter(store);
+
+    const watchlist = ['600519', 'global:105.NVDA', 'global:116.00700', 'fund:110011'];
+    await adapter1.saveSettings({ theme: 'dark', listRefreshSeconds: 10 });
+    await adapter1.saveWatchlist(watchlist);
+    await adapter1.saveHoldings([{ code: '600519', quantity: 100, holdingAmount: 150000 }]);
+
+    // Reload from same backing store (simulates Android app cold restart)
+    const adapter2 = new MobileStorageAdapter(store);
+    expect(adapter2.getSettings().theme).toBe('dark');
+    expect(adapter2.getSettings().listRefreshSeconds).toBe(10);
+    expect(adapter2.getWatchlist()).toEqual(watchlist);
+    expect(adapter2.getHoldings()).toHaveLength(1);
+    expect(adapter2.getHoldings()[0].code).toBe('600519');
+
+    // Export FinDock v1 backup and verify bit-for-bit checksum parity with desktop StorageService
+    const backup = adapter2.buildBackupPayload();
+    expect(backup.dataFormat).toBe('findock-backup-v1');
+    const { checksum, ...unsigned } = backup;
+    expect(checksum).toBe(computeMobileBackupChecksum(unsigned));
+    expect(checksum).toBe(computeBackupChecksum(unsigned));
+    const nodeHash = crypto
+      .createHash('sha256')
+      .update(JSON.stringify({ ...unsigned, checksum: '' }), 'utf8')
+      .digest('hex')
+      .toUpperCase();
+    expect(checksum).toBe(nodeHash);
+
+    // Import into a brand-new adapter
+    const freshAdapter = new MobileStorageAdapter(createMemoryStore());
+    const summary = await freshAdapter.importBackupJson(JSON.stringify(backup));
+    expect(summary.watchlistImported).toBe(4);
+    expect(summary.holdingsImported).toBe(1);
+    expect(freshAdapter.getWatchlist()).toEqual(watchlist);
+    expect(freshAdapter.getSettings().theme).toBe('dark');
+
+    // Tampered backup must be rejected
+    const tampered = { ...backup, watchlist: ['000001'] };
+    await expect(freshAdapter.importBackupJson(JSON.stringify(tampered))).rejects.toThrow(
+      /校验和/,
+    );
+  });
+});

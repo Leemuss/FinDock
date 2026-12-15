@@ -160,7 +160,7 @@ async function quitApplication(): Promise<void> {
 function createTray(): void {
   if (tray && !tray.isDestroyed()) return;
   tray = new Tray(createAppTrayIcon());
-  tray.setToolTip('FinDock 财坞 — A股与基金行情工作台');
+  tray.setToolTip('FinDock 财坞 — 全球股指、股票与基金行情工作台');
 
   const menu = Menu.buildFromTemplate([
     { label: '显示 FinDock 主窗口', click: () => showMainWindow() },
@@ -345,12 +345,27 @@ function registerIpcHandlers(
 
   // Market Data
   ipcMain.handle('market:overview', async (_e, forceRefresh = false) => {
-    const [indices, breadth, sectors] = await Promise.all([
-      market.getMarketIndices(Boolean(forceRefresh)),
-      market.getMarketBreadth(Boolean(forceRefresh)),
-      market.getSectorPerformances(Boolean(forceRefresh)),
+    const force = Boolean(forceRefresh);
+    const [indices, globalIndices, breadth, sectors] = await Promise.all([
+      market.getMarketIndices(force),
+      market.getGlobalIndices(force),
+      market.getMarketBreadth(force),
+      market.getSectorPerformances(force),
     ]);
-    return { indices, breadth, sectors };
+    return { indices, globalIndices, breadth, sectors };
+  });
+  ipcMain.handle('market:globalIndices', (_e, forceRefresh = false) =>
+    market.getGlobalIndices(Boolean(forceRefresh)),
+  );
+  ipcMain.handle('market:globalBundle', async (_e, forceRefresh = false) => {
+    const force = Boolean(forceRefresh);
+    const [indices, usHot, hkHot, chinaAdr] = await Promise.all([
+      market.getGlobalIndices(force),
+      market.getGlobalHotStocks('us', force),
+      market.getGlobalHotStocks('hk', force),
+      market.getGlobalHotStocks('china-adr', force),
+    ]);
+    return { indices, usHot, hkHot, chinaAdr };
   });
   ipcMain.handle('market:news', (_e, count = 45, forceRefresh = false) =>
     market.getNews(count, Boolean(forceRefresh)),

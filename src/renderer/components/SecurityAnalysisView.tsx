@@ -180,7 +180,7 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
           <input
             className="input"
             style={{ paddingLeft: 32 }}
-            placeholder="搜索沪深京 A 股、场内 ETF/LOF 或场外公募基金（代码 / 名称 / 拼音）..."
+            placeholder="搜索沪深京 A 股、美股 (NVDA/AAPL)、港股 (00700)、ETF 或场外公募基金..."
             value={query}
             onFocus={() => setDropdownOpen(true)}
             onChange={(e) => {
@@ -223,9 +223,15 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
                   >
                     {asset.kind === 'UnitNav'
                       ? '场外基金 · 净值'
-                      : asset.kind === 'ListedFund'
-                        ? '场内基金 · 前复权'
-                        : `${asset.market === 'Shanghai' ? '沪A' : asset.market === 'Shenzhen' ? '深A' : '京A'} · 前复权`}
+                      : asset.market === 'US'
+                        ? asset.kind === 'ListedFund'
+                          ? '美股ETF · 前复权'
+                          : '美股 · 前复权'
+                        : asset.market === 'HK'
+                          ? '港股 · 前复权'
+                          : asset.kind === 'ListedFund'
+                            ? '场内基金 · 前复权'
+                            : `${asset.market === 'Shanghai' ? '沪A' : asset.market === 'Shenzhen' ? '深A' : '京A'} · 前复权`}
                   </span>
                 </button>
               ))}
@@ -250,10 +256,10 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
         <div className="card empty-state" style={{ padding: '64px 20px' }}>
           <Layers size={30} />
           <div style={{ fontWeight: 650, color: 'var(--text-primary)' }}>
-            个股 / ETF / 场外基金对数回归通道分析
+            全球个股 / ETF / 场外基金对数回归通道分析
           </div>
-          <p style={{ maxWidth: 480, fontSize: 12.5 }}>
-            在上方搜索任意 A 股、场内 ETF/LOF 或场外公募基金，即可查看最长近五年（1,500 日）对数回归中轨与 ±1.5σ 上下轨，并叠加局部通道与双侧结构阶段观察。搜索查看不会自动写入自选股或持仓。
+          <p style={{ maxWidth: 500, fontSize: 12.5 }}>
+            在上方搜索任意 A 股、美股、港股、ETF/LOF 或场外公募基金，即可查看最长近五年（1,500 日）对数回归中轨与 ±1.5σ 上下轨，并叠加局部通道与双侧结构阶段观察。搜索查看不会自动写入自选股或持仓。
           </p>
         </div>
       ) : (

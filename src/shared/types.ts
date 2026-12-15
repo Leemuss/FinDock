@@ -4,6 +4,7 @@ export type AmountUnit = 'auto' | 'yuan' | 'wan';
 
 export type AppPage =
   | 'overview'
+  | 'global'
   | 'news'
   | 'indices'
   | 'index-analysis'
@@ -11,6 +12,9 @@ export type AppPage =
   | 'watchlist'
   | 'holdings'
   | 'settings';
+
+export type GlobalRegion = 'cn' | 'americas' | 'europe' | 'apac';
+export type GlobalHotMarket = 'us' | 'hk' | 'china-adr';
 
 export type ChartPeriodKey =
   | 'intraday'
@@ -55,6 +59,8 @@ export interface MarketIndex {
   previousClose: number;
   volume: number;
   amount: number;
+  region?: GlobalRegion;
+  currency?: string;
 }
 
 export interface StockQuote {
@@ -73,6 +79,8 @@ export interface StockQuote {
   valueDate?: string;
   observedAt?: string;
   source: string;
+  marketName?: string;
+  currency?: string;
   peRatio: number | null;
   pbRatio: number | null;
   turnoverRate: number | null;
@@ -324,7 +332,7 @@ export type IndexChannelZone =
   | 'near-upper'
   | 'above-upper';
 
-export type SecurityAnalysisMarket = 'Shanghai' | 'Shenzhen' | 'Beijing' | 'OffExchange';
+export type SecurityAnalysisMarket = 'Shanghai' | 'Shenzhen' | 'Beijing' | 'US' | 'HK' | 'OffExchange';
 export type SecurityAnalysisKind = 'Stock' | 'ListedFund' | 'UnitNav';
 
 export interface SecurityAnalysisAsset {
@@ -488,8 +496,16 @@ export interface DiagnosticLogEntry {
 
 export interface OverviewBundle {
   indices: DatasetResult<MarketIndex[]>;
+  globalIndices: DatasetResult<MarketIndex[]>;
   breadth: DatasetResult<MarketBreadthSummary | null>;
   sectors: DatasetResult<SectorPerformance[]>;
+}
+
+export interface GlobalMarketBundle {
+  indices: DatasetResult<MarketIndex[]>;
+  usHot: DatasetResult<StockQuote[]>;
+  hkHot: DatasetResult<StockQuote[]>;
+  chinaAdr: DatasetResult<StockQuote[]>;
 }
 
 export interface FinDockApi {
@@ -522,6 +538,8 @@ export interface FinDockApi {
 
   // Market Data
   getOverview: (forceRefresh?: boolean) => Promise<OverviewBundle>;
+  getGlobalMarket: (forceRefresh?: boolean) => Promise<GlobalMarketBundle>;
+  getGlobalIndices: (forceRefresh?: boolean) => Promise<DatasetResult<MarketIndex[]>>;
   getNews: (count?: number, forceRefresh?: boolean) => Promise<DatasetResult<MarketNewsItem[]>>;
   getQuotes: (codes: string[], forceRefresh?: boolean) => Promise<DatasetResult<StockQuote[]>>;
   searchAssets: (query: string) => Promise<StockSuggestion[]>;

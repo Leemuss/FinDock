@@ -60,20 +60,33 @@ function makePriceIndex(
   market: number,
   aliases: string[],
   identitySource?: string,
+  authority = 'csi',
 ): IndexInstrumentDefinition {
+  const prefix = authority === 'csi' ? 'csi' : 'global';
   return {
-    id: `csi:${code}:price`,
+    id: `${prefix}:${code}:price`,
     code,
     nameZh,
     nameEn,
     kind: 'price',
     cadence: 'intraday',
     defaultStart: '2016-01-04',
-    currency: 'CNY',
-    authority: 'csi',
+    currency:
+      market === 100 && (code === 'SPX' || code === 'NDX100')
+        ? 'USD'
+        : code === 'HSI' || code === 'HSTECH'
+          ? 'HKD'
+          : code === 'N225'
+            ? 'JPY'
+            : code === 'GDAXI'
+              ? 'EUR'
+              : 'CNY',
+    authority,
     identitySource:
       identitySource ??
-      `https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/${code}factsheet.pdf`,
+      (authority === 'csi'
+        ? `https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/${code}factsheet.pdf`
+        : ''),
     aliases,
     historyRoute: {
       provider: 'eastmoney.daily',
@@ -115,6 +128,12 @@ export const ALL_VERIFIED_INDICES: ReadonlyArray<IndexInstrumentDefinition> = [
   ]),
   makePriceIndex('000825', '中证中央企业红利', 'CSI Central SOEs Dividend', 1, ['央企红利', 'YQHL']),
   makePriceIndex('000300', '沪深300', 'CSI 300', 1, ['HS300']),
+  makePriceIndex('SPX', '标普500', 'S&P 500', 100, ['标普', 'SP500'], '', 'global'),
+  makePriceIndex('NDX100', '纳斯达克100', 'NASDAQ-100', 100, ['纳指100', 'QQQ'], '', 'global'),
+  makePriceIndex('HSI', '恒生指数', 'Hang Seng Index', 100, ['恒指', '港股'], '', 'global'),
+  makePriceIndex('HSTECH', '恒生科技指数', 'Hang Seng TECH', 124, ['恒生科技', '恒科'], '', 'global'),
+  makePriceIndex('N225', '日经225', 'Nikkei 225', 100, ['日经', '日本'], '', 'global'),
+  makePriceIndex('GDAXI', '德国DAX30', 'DAX 30', 100, ['德国DAX', 'DAX'], '', 'global'),
 ];
 
 export function isBuiltInIndex(id: string): boolean {

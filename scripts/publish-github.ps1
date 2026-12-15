@@ -9,7 +9,7 @@
 param(
   [string]$Owner = 'Leemuss',
   [string]$Repo = 'FinDock',
-  [string]$Tag = 'v1.0.1',
+  [string]$Tag = 'v1.1.0',
   [string]$Proxy = 'http://127.0.0.1:7897'
 )
 
@@ -18,12 +18,12 @@ $ErrorActionPreference = 'Stop'
 $RepoUrl = "https://github.com/$Owner/$Repo"
 $GitRemote = "$RepoUrl.git"
 $PagesUrl = "https://$($Owner.ToLower()).github.io/$Repo/"
-$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows A股与公募基金只读行情工作台｜多周期专业 K 线分时图、中证红利全收益对数回归通道 (±1.5σ)、局部通道阶段观察与持仓隐私统计 | Cross-platform A-share & Fund desktop workbench'
+$Description = 'FinDock（财坞）— 开源跨平台 macOS/Windows 全球股市、国际股指、A股与基金只读行情工作台｜37个全球主要股指、美股/港股/A股多周期K线、对数回归通道(±1.5σ)与持仓隐私统计 | Cross-platform Global Stocks, Indices & Fund Workbench'
 $Topics = @(
-  'a-share', 'china-stock', 'stock-market', 'mutual-fund', 'kline-chart',
-  'candlestick-chart', 'quantitative-analysis', 'log-regression', 'dividend-index', 'electron',
-  'react', 'typescript', 'macos-app', 'windows-app', 'desktop-app',
-  'finance', 'portfolio-tracker', 'watchlist', 'open-source', 'findock'
+  'global-stocks', 'world-indices', 'a-share', 'us-stocks', 'hk-stocks',
+  'stock-market', 'mutual-fund', 'kline-chart', 'candlestick-chart', 'quantitative-analysis',
+  'log-regression', 'electron', 'react', 'typescript', 'macos-app',
+  'windows-app', 'desktop-app', 'finance', 'open-source', 'findock'
 )
 
 if ($Proxy) {

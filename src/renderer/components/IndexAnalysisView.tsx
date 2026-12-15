@@ -429,7 +429,7 @@ export const IndexAnalysisView: React.FC<IndexAnalysisViewProps> = ({
               <div className="modal-body">
                 <input
                   className="input"
-                  placeholder="搜索代码或名称（支持红利低波 H30269、930955、央企红利 000825、沪深300 000300）"
+                  placeholder="搜索代码或名称（支持红利低波 H30269、沪深300、标普500 SPX、纳指100 NDX100、恒生 HSI、恒生科技 HSTECH、日经225 N225、德国DAX）"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   autoFocus

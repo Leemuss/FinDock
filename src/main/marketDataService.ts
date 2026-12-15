@@ -8,6 +8,7 @@ import {
   FundEstimateSnapshot,
   FundNavPoint,
   FundProfile,
+  GlobalHotMarket,
   IntradayPoint,
   IntradaySeries,
   MarketBreadthExchangeTotals,
@@ -19,9 +20,18 @@ import {
   StockSuggestion,
 } from '../shared/types';
 import {
+  CURATED_CHINA_ADR,
+  CURATED_HK_LEADERS,
+  CURATED_US_LEADERS,
   displayAssetCode,
+  getAssetMarketMeta,
+  GLOBAL_INDEX_CATALOG,
+  isGlobalStockId,
+  isIndexId,
   isMutualFundId,
   MAJOR_INDEX_SECIDS,
+  makeGlobalStockId,
+  makeIndexId,
   makeMutualFundId,
   normalizeAssetIdentifier,
   toEastMoneySecId,
@@ -342,6 +352,8 @@ export class MarketDataService {
               previousClose: num(item.f18),
               volume: num(item.f5),
               amount: num(item.f6),
+              region: 'cn' as const,
+              currency: '点',
             };
           })
           .filter((x) => x.code && x.price > 0);
@@ -421,9 +433,215 @@ export class MarketDataService {
         previousClose: prev,
         volume: num(f[36]),
         amount: num(f[37]) * 10_000,
+        region: 'cn',
+        currency: '点',
       });
     }
     return out;
+  }
+
+  async getGlobalIndices(forceRefresh = false): Promise<DatasetResult<MarketIndex[]>> {
+    const cached = this.storage.getMarketCache().globalIndices;
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 15_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run('market:global-indices', async () => {
+      const started = Date.now();
+      try {
+        const secIds = GLOBAL_INDEX_CATALOG.map((x) => x.secId).join(',');
+        const url =
+          `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secIds}` +
+          '&fields=f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18';
+        const doc = await this.getEastMoneyJson(url);
+        const rows = this.extractDiff(doc);
+        const bySecId = new Map<string, MarketIndex>();
+        for (const item of rows) {
+          const code = str(item.f12);
+          const market = str(item.f13);
+          const secId = `${market}.${code}`;
+          const matched =
+            GLOBAL_INDEX_CATALOG.find((m) => m.secId.toUpperCase() === secId.toUpperCase()) ??
+            GLOBAL_INDEX_CATALOG.find((m) => m.code.toUpperCase() === code.toUpperCase());
+          const price = num(item.f2);
+          if (!code || price <= 0) continue;
+          const resolvedSecId = matched?.secId ?? secId;
+          bySecId.set(resolvedSecId, {
+            code: matched?.code ?? code,
+            secId: resolvedSecId,
+            name: str(item.f14) || matched?.fallbackName || code,
+            price,
+            change: num(item.f4),
+            changePercent: num(item.f3),
+            open: num(item.f17),
+            high: num(item.f15),
+            low: num(item.f16),
+            previousClose: num(item.f18),
+            volume: num(item.f5),
+            amount: num(item.f6),
+            region: matched?.region ?? 'americas',
+            currency: '点',
+          });
+        }
+
+        const ordered = GLOBAL_INDEX_CATALOG.map((item) => bySecId.get(item.secId)).filter(
+          (item): item is MarketIndex => Boolean(item),
+        );
+        if (ordered.length > 0) {
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.globalIndices = { data: ordered, source: 'eastmoney', observedAt };
+          });
+          this.logger.info(
+            'market.globalIndices',
+            `Fetched ${ordered.length} global indices`,
+            Date.now() - started,
+          );
+          return { data: ordered, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+        }
+        throw new Error('Empty global indices payload');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn('market.globalIndices', `Fetch failed: ${msg}`);
+        if (cached && cached.data.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: [],
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
+  }
+
+  async getGlobalHotStocks(
+    market: GlobalHotMarket,
+    forceRefresh = false,
+  ): Promise<DatasetResult<StockQuote[]>> {
+    const cached = this.storage.getMarketCache().globalHot?.[market];
+    if (!forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 20_000) {
+      return {
+        data: cached.data,
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    return this.singleFlight.run(`market:global-hot:${market}`, async () => {
+      const started = Date.now();
+      const curatedMap: Record<GlobalHotMarket, ReadonlyArray<string>> = {
+        us: CURATED_US_LEADERS,
+        hk: CURATED_HK_LEADERS,
+        'china-adr': CURATED_CHINA_ADR,
+      };
+
+      try {
+        let quotes: StockQuote[] = [];
+        let source = 'eastmoney';
+
+        if (market === 'us' || market === 'hk') {
+          try {
+            const fsParam =
+              market === 'us'
+                ? 'm:105,m:106,m:107'
+                : 'm:128+t:3,m:128+t:4,m:128+t:1,m:128+t:2';
+            const url =
+              `https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=20&po=1&np=1&fltt=2&invt=2&fid=f6` +
+              `&fs=${fsParam}&fields=f12,f13,f14,f2,f3,f4,f5,f6,f7,f8,f9,f10,f15,f16,f17,f18,f20,f21,f23`;
+            const doc = await this.getEastMoneyJson(url);
+            const nowIso = new Date().toISOString();
+            quotes = this.extractDiff(doc)
+              .map((item): StockQuote | null => {
+                const rawCode = str(item.f12);
+                const rawMarket = Number(item.f13);
+                const price = num(item.f2);
+                const name = str(item.f14);
+                if (!rawCode || !name || price <= 0 || !Number.isFinite(rawMarket)) return null;
+                // Normalize HK clist market 128 -> 116 so kline/intraday/quote secIds stay unified
+                const normalizedMarket = market === 'hk' && rawMarket === 128 ? 116 : rawMarket;
+                const identifier = makeGlobalStockId(normalizedMarket, rawCode);
+                const meta = getAssetMarketMeta(identifier);
+                return {
+                  code: identifier,
+                  name,
+                  price,
+                  change: num(item.f4),
+                  changePercent: num(item.f3),
+                  open: num(item.f17),
+                  high: num(item.f15),
+                  low: num(item.f16),
+                  previousClose: num(item.f18),
+                  volume: num(item.f5),
+                  amount: num(item.f6),
+                  valueKind: 'market',
+                  observedAt: nowIso,
+                  source: 'eastmoney',
+                  marketName: meta.label,
+                  currency: meta.currency,
+                  peRatio: nullableNum(item.f9),
+                  pbRatio: nullableNum(item.f23),
+                  turnoverRate: nullableNum(item.f8),
+                  volumeRatio: nullableNum(item.f10),
+                  amplitude: nullableNum(item.f7),
+                  totalMarketCap: nullableNum(item.f20),
+                  floatMarketCap: nullableNum(item.f21),
+                };
+              })
+              .filter((q): q is StockQuote => Boolean(q));
+          } catch {
+            // Fall back to curated blue-chip batch quotes below
+          }
+        }
+
+        if (quotes.length === 0) {
+          quotes = await this.fetchSecurityQuotes([...curatedMap[market]]);
+          source = 'eastmoney-curated';
+        }
+
+        if (quotes.length > 0) {
+          const observedAt = new Date().toISOString();
+          this.storage.updateMarketCache((c) => {
+            c.globalHot = c.globalHot ?? {};
+            c.globalHot[market] = { data: quotes, source, observedAt };
+          });
+          this.logger.info(
+            'market.globalHot',
+            `Fetched ${quotes.length} ${market} quotes`,
+            Date.now() - started,
+          );
+          return { data: quotes, meta: { freshness: 'live', source, observedAt } };
+        }
+        throw new Error(`Empty global hot stocks payload for ${market}`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn('market.globalHot', `Fetch failed for ${market}: ${msg}`);
+        if (cached && cached.data.length > 0) {
+          return {
+            data: cached.data,
+            meta: {
+              freshness: 'stale',
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          data: [],
+          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+        };
+      }
+    });
   }
 
   async getMarketBreadth(forceRefresh = false): Promise<DatasetResult<MarketBreadthSummary | null>> {
@@ -707,50 +925,89 @@ export class MarketDataService {
   }
 
   private async fetchSecurityQuotes(codes: string[]): Promise<StockQuote[]> {
-    try {
-      const secIds = codes.map((c) => toEastMoneySecId(c)).join(',');
-      const url =
-        `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secIds}` +
-        '&fields=f12,f14,f2,f3,f4,f5,f6,f7,f8,f9,f10,f15,f16,f17,f18,f20,f21,f23';
-      const doc = await this.getEastMoneyJson(url);
-      const nowIso = new Date().toISOString();
-      const quotes: StockQuote[] = this.extractDiff(doc)
-        .map((item): StockQuote => ({
-          code: str(item.f12),
-          name: str(item.f14),
-          price: num(item.f2),
-          change: num(item.f4),
-          changePercent: num(item.f3),
-          open: num(item.f17),
-          high: num(item.f15),
-          low: num(item.f16),
-          previousClose: num(item.f18),
-          volume: num(item.f5),
-          amount: num(item.f6),
-          valueKind: 'market',
-          observedAt: nowIso,
-          source: 'eastmoney',
-          peRatio: nullableNum(item.f9),
-          pbRatio: nullableNum(item.f23),
-          turnoverRate: nullableNum(item.f8),
-          volumeRatio: nullableNum(item.f10),
-          amplitude: nullableNum(item.f7),
-          totalMarketCap: nullableNum(item.f20),
-          floatMarketCap: nullableNum(item.f21),
-        }))
-        .filter((q) => q.code && q.name && q.price > 0);
-      if (quotes.length > 0) return quotes;
-    } catch {
-      // Fall through to Tencent
+    const secIdToIdentifier = new Map<string, string>();
+    const rawCodeToIdentifier = new Map<string, string>();
+    const secIdList: string[] = [];
+    for (const id of codes) {
+      try {
+        const secId = toEastMoneySecId(id);
+        secIdList.push(secId);
+        secIdToIdentifier.set(secId.toUpperCase(), id);
+        rawCodeToIdentifier.set(displayAssetCode(id).toUpperCase(), id);
+      } catch {
+        // Skip invalid identifier
+      }
     }
 
-    const symbols = codes.map((c) => toTencentSymbol(c)).join(',');
+    if (secIdList.length > 0) {
+      try {
+        const url =
+          `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secIdList.join(',')}` +
+          '&fields=f12,f13,f14,f2,f3,f4,f5,f6,f7,f8,f9,f10,f15,f16,f17,f18,f20,f21,f23';
+        const doc = await this.getEastMoneyJson(url);
+        const nowIso = new Date().toISOString();
+        const quotes: StockQuote[] = this.extractDiff(doc)
+          .map((item): StockQuote | null => {
+            const rawCode = str(item.f12);
+            const rawMarket = str(item.f13);
+            if (!rawCode) return null;
+            const compositeKey = `${rawMarket}.${rawCode}`.toUpperCase();
+            const normalizedMarketKey =
+              rawMarket === '128' ? `116.${rawCode}`.toUpperCase() : compositeKey;
+            const resolvedId =
+              secIdToIdentifier.get(compositeKey) ??
+              secIdToIdentifier.get(normalizedMarketKey) ??
+              rawCodeToIdentifier.get(rawCode.toUpperCase()) ??
+              rawCode;
+            const meta = getAssetMarketMeta(resolvedId);
+            const price = num(item.f2);
+            const name = str(item.f14);
+            if (!name || price <= 0) return null;
+            return {
+              code: resolvedId,
+              name,
+              price,
+              change: num(item.f4),
+              changePercent: num(item.f3),
+              open: num(item.f17),
+              high: num(item.f15),
+              low: num(item.f16),
+              previousClose: num(item.f18),
+              volume: num(item.f5),
+              amount: num(item.f6),
+              valueKind: 'market',
+              observedAt: nowIso,
+              source: 'eastmoney',
+              marketName: meta.label,
+              currency: meta.currency,
+              peRatio: nullableNum(item.f9),
+              pbRatio: nullableNum(item.f23),
+              turnoverRate: nullableNum(item.f8),
+              volumeRatio: nullableNum(item.f10),
+              amplitude: nullableNum(item.f7),
+              totalMarketCap: nullableNum(item.f20),
+              floatMarketCap: nullableNum(item.f21),
+            };
+          })
+          .filter((q): q is StockQuote => Boolean(q));
+        if (quotes.length > 0) return quotes;
+      } catch {
+        // Fall through to Tencent for domestic A-shares
+      }
+    }
+
+    const domesticCodes = codes.filter((c) => !isGlobalStockId(c) && !isIndexId(c));
+    if (domesticCodes.length === 0) {
+      return [];
+    }
+
+    const symbols = domesticCodes.map((c) => toTencentSymbol(c)).join(',');
     const text = await this.http.getText(`https://qt.gtimg.cn/q=${symbols}`, {
       referer: 'https://gu.qq.com/',
       encoding: 'gbk',
       timeoutMs: 7000,
     });
-    const wanted = new Set(codes);
+    const wanted = new Set(domesticCodes);
     const nowIso = new Date().toISOString();
     const out: StockQuote[] = [];
     for (const row of parseTencentQuotes(text)) {
@@ -759,6 +1016,7 @@ export class MarketDataService {
       const price = num(f[3]);
       const prev = num(f[4]);
       if (price <= 0) continue;
+      const meta = getAssetMarketMeta(f[2]);
       out.push({
         code: f[2],
         name: f[1],
@@ -774,6 +1032,8 @@ export class MarketDataService {
         valueKind: 'market',
         observedAt: nowIso,
         source: 'tencent',
+        marketName: meta.label,
+        currency: meta.currency,
         peRatio: nullableNum(f[39]),
         pbRatio: nullableNum(f[46]),
         turnoverRate: nullableNum(f[38]),
@@ -1180,34 +1440,95 @@ export class MarketDataService {
     const trimmed = query.trim();
     if (!trimmed) return [];
     const encoded = encodeURIComponent(trimmed);
+    const upperQuery = trimmed.toUpperCase();
 
-    const [secResults, fundResults] = await Promise.all([
+    const [codetableResults, fundResults] = await Promise.all([
       this.http
         .getJson<Record<string, unknown>>(
-          `https://searchapi.eastmoney.com/api/suggest/get?input=${encoded}&type=14&count=15`,
-          { referer: 'https://quote.eastmoney.com/', timeoutMs: 6000 },
+          'https://search-codetable.eastmoney.com/codetable/search/web' +
+            `?client=web&clientType=webSuggest&clientVersion=lastest&keyword=${encoded}&pageIndex=1&pageSize=20&securityFilter=`,
+          { referer: 'https://quote.eastmoney.com/', timeoutMs: 6500 },
         )
         .then((doc) => {
-          const table = doc.QuotationCodeTable as Record<string, unknown> | undefined;
-          const rows = Array.isArray(table?.Data) ? (table!.Data as Record<string, unknown>[]) : [];
+          const rows = Array.isArray(doc.result) ? (doc.result as Record<string, unknown>[]) : [];
           const list: StockSuggestion[] = [];
           for (const row of rows) {
-            const classify = str(row.Classify);
-            const secType = str(row.SecurityType);
-            const code = str(row.Code);
-            const name = str(row.Name);
-            const isListed =
-              classify === 'AStock' ||
-              (classify === 'Fund' && secType === '8') ||
-              (classify === 'NEEQ' && secType === '27');
-            if (!isListed || !normalizeAssetIdentifier(code) || !name) continue;
-            list.push({
-              identifier: code,
-              code,
-              name,
-              pinYin: str(row.PinYin),
-              marketName: str(row.SecurityTypeName) || 'A股',
-            });
+            const code = str(row.code);
+            const name = str(row.shortName);
+            const market = Number(row.market);
+            const secTypeName = str(row.securityTypeName);
+            const pinYin = str(row.pinyin);
+            if (!code || !name || !Number.isFinite(market)) continue;
+
+            // Global & domestic market indices
+            if (
+              market === 100 ||
+              market === 124 ||
+              (secTypeName === '指数' && (market === 0 || market === 1 || market === 2))
+            ) {
+              const id = makeIndexId(`${market}.${code}`);
+              if (normalizeAssetIdentifier(id)) {
+                list.push({
+                  identifier: id,
+                  code,
+                  name,
+                  pinYin,
+                  marketName: market === 100 || market === 124 ? '国际指数' : 'A股指数',
+                });
+              }
+              continue;
+            }
+
+            // Global stocks & ETFs: US (105/106/107), HK (116), UK (155)
+            if (market === 105 || market === 106 || market === 107 || market === 116 || market === 155) {
+              const id = makeGlobalStockId(market, code);
+              if (normalizeAssetIdentifier(id)) {
+                const label =
+                  market === 116
+                    ? '港股'
+                    : market === 155
+                      ? '英股'
+                      : Number(row.smallType) === 5
+                        ? '美股ETF'
+                        : '美股';
+                list.push({
+                  identifier: id,
+                  code: code.toUpperCase(),
+                  name,
+                  pinYin,
+                  marketName: label,
+                });
+              }
+              continue;
+            }
+
+            // Domestic A-shares & listed ETFs/LOFs
+            if (
+              (market === 0 || market === 1) &&
+              ['沪A', '深A', '京A', '科创板', '创业板', '基金'].includes(secTypeName)
+            ) {
+              if (normalizeAssetIdentifier(code)) {
+                list.push({
+                  identifier: code,
+                  code,
+                  name,
+                  pinYin,
+                  marketName: secTypeName === '基金' ? '场内基金' : secTypeName,
+                });
+              }
+              continue;
+            }
+
+            // OTC mutual funds returned directly by codetable
+            if (market === 150 && /^\d{6}$/.test(code)) {
+              list.push({
+                identifier: makeMutualFundId(code),
+                code,
+                name,
+                pinYin,
+                marketName: '场外基金',
+              });
+            }
           }
           return list;
         })
@@ -1240,15 +1561,19 @@ export class MarketDataService {
 
     const seen = new Set<string>();
     const combined: StockSuggestion[] = [];
-    for (const item of [...secResults, ...fundResults]) {
+    for (const item of [...codetableResults, ...fundResults]) {
       if (!seen.has(item.identifier)) {
         seen.add(item.identifier);
         combined.push(item);
       }
     }
     return combined
-      .sort((a, b) => Number(b.code === trimmed) - Number(a.code === trimmed))
-      .slice(0, 18);
+      .sort(
+        (a, b) =>
+          Number(b.code.toUpperCase() === upperQuery) -
+          Number(a.code.toUpperCase() === upperQuery),
+      )
+      .slice(0, 20);
   }
 
   // =========================================================================

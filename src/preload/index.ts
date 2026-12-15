@@ -40,6 +40,10 @@ const api: FinDockApi = {
   saveHoldings: (holdings: HoldingRecord[]) => ipcRenderer.invoke('holdings:save', holdings),
 
   getOverview: (forceRefresh = false) => ipcRenderer.invoke('market:overview', forceRefresh),
+  getGlobalMarket: (forceRefresh = false) =>
+    ipcRenderer.invoke('market:globalBundle', forceRefresh),
+  getGlobalIndices: (forceRefresh = false) =>
+    ipcRenderer.invoke('market:globalIndices', forceRefresh),
   getNews: (count = 45, forceRefresh = false) =>
     ipcRenderer.invoke('market:news', count, forceRefresh),
   getQuotes: (codes: string[], forceRefresh = false) =>

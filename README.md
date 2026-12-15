@@ -4,9 +4,9 @@
 
 # FinDock（财坞）
 
-**克制、顺滑的跨平台 A 股与公募基金只读行情工作台 · 专业多周期 K 线 & 对数回归通道 (±1.5σ)**
+**克制、顺滑的跨平台全球股市、国际股指与基金只读行情工作台 · 专业多周期 K 线 & 对数回归通道 (±1.5σ)**
 
-*Open-source, read-only macOS & Windows A-share and mutual fund desktop workbench with high-DPI multi-period K-line charts & log-regression channel analysis.*
+*Open-source, read-only macOS & Windows global stock, world index, A-share & mutual fund desktop workbench with high-DPI multi-period K-line charts & log-regression channel analysis.*
 
 <p>
   <a href="https://leemuss.github.io/FinDock/">
@@ -33,7 +33,7 @@
   &nbsp;·&nbsp;
   <a href="#-专业多周期-k-线与交互图表">📈 专业图表</a>
   &nbsp;·&nbsp;
-  <a href="#-完整-8-大核心模块">🧩 八大模块</a>
+  <a href="#-完整-9-大核心模块">🧩 九大模块</a>
   &nbsp;·&nbsp;
   <a href="#-english-overview">🇺🇸 English</a>
 </p>
@@ -50,6 +50,7 @@
 
 | 维度 | 传统行情软件 / 网页看盘 | **FinDock（财坞）** |
 | :--- | :--- | :--- |
+| **全球覆盖** | 多数桌面工具仅限单一市场 | **全球 37 大股指 + 美股 / 港股 / 中概股 / A 股 / 基金**：美洲、亚太港台、欧洲股指分区看板、全球代码检索与多币种原币展示 |
 | **桌面体验** | 界面臃肿、弹窗多、macOS 适配差 | **原生级跨平台设计语言**：macOS 毛玻璃交通灯侧栏 + Windows 融合无边框顶栏 + 独立明暗语义双主题 + 涨跌胶囊与日内区间条 |
 | **K 线看盘** | 指标杂乱或网页缩放卡顿 | **高分 Canvas 图表引擎**：分时/五日双轴、动态 MA5/10/20/60、防遮挡浮窗、全序列 VOL/MACD/KDJ/RSI/BOLL |
 | **长周期量化** | 少有全收益对数回归通道工具 | **内置中证红利全收益 H00922 与核验目录**：±1.5σ 对数回归通道、复利年化/月化/周化、个股局部通道与双侧阶段观察 |
@@ -58,16 +59,16 @@
 
 ---
 
-## 📦 全平台下载（v1.0.1）
+## 📦 全平台下载（v1.1.0）
 
 > 官网直链与 GitHub Releases 同步发布。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.0.1-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-1.0.1-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.0.1-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-1.0.1-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.0.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-Setup-1.0.1.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.0.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-Portable-1.0.1.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.1.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.1.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.1.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Setup-1.1.0.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.1.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Portable-1.1.0.exe) | 免安装单文件，双击即用 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -89,16 +90,17 @@
 
 ---
 
-## 🧩 完整 8 大核心模块
+## 🧩 完整 9 大核心模块
 
-1. **市场概览** (`⌘/Ctrl+1`)：十大主要指数 Bento 卡片、沪深京全市场涨跌分布与涨跌停统计、领涨行业速览与行业板块主力资金流排行（多源自动容错回退）。
-2. **实时消息** (`⌘/Ctrl+2`)：7×24 财经快讯与国内外公开资讯实时聚合，财经要闻醒目标识，点击在系统浏览器打开原文。
-3. **指数行情** (`⌘/Ctrl+3`)：上证、深成、创业板、科创50、沪深300、中证500/1000/A500 等指数全套分时、五日与多周期 K 线。
-4. **指数分析** (`⌘/Ctrl+4`)：内置中证红利全收益 `H00922`（含 `000922` 交易日历复核）与 `000922`，支持个人核验目录扩展（`H30269 / 930955 / 000825 / 000300`），绘制对数回归中轨与 `±1.5σ` 上下轨，区分实际区间涨幅与复利年化/月化/周化，并提供 H00922 通道位置提醒。
-5. **个股分析** (`⌘/Ctrl+5`)：支持沪深京 A 股、场内 ETF/LOF（前复权已收盘日线）与场外公募基金（官方单位净值严格隔离不混用），支持 `60日 / 120日 / 图上选起点 / 起止日期` 局部通道与双侧结构阶段观察（`阶段性转稳 / 阶段性转弱 / 已失效`）。
-6. **自选股** (`⌘/Ctrl+6`)：代码/名称/拼音联想搜索添加股票、ETF 与场外基金，支持置顶、上下移排序、日内波动区间与多周期 K 线。
-7. **持有统计 & 独立基金详情页** (`⌘/Ctrl+7`)：份额、估算市值与当日盈亏汇总，支持份额/金额/涨跌额/合计四项独立隐藏；点击股票直达详情不误写自选，点击场外基金打开独立详情页，严格区分「盘中估算」与「官方确认净值」。
-8. **应用设置与数据备份** (`⌘/Ctrl+8`)：浅色/深色/跟随系统主题、三档字体密度、金额单位、脱敏诊断日志、SHA-256 校验备份导出导入及本地历史数据目录只读导入。
+1. **市场概览** (`⌘/Ctrl+1`)：A 股十大主要指数 Bento 卡片、全球 8 大核心股指速览条、沪深京全市场涨跌分布与涨跌停统计、领涨行业速览与行业板块主力资金流排行。
+2. **全球市场** (`⌘/Ctrl+2`)：收录 **27 个国际主要股指**（美洲：道琼斯/标普500/纳指/纳指100/加拿大/巴西/墨西哥；亚太港台：恒生/恒生科技/国企/日经225/韩国KOSPI/台湾加权/印度SENSEX/新加坡/澳洲/越南/印尼；欧洲：英国富时100/德国DAX30/法国CAC40/欧洲斯托克50/瑞士/荷兰/西班牙/意大利/俄罗斯）+ **美股热门成交 / 港股核心活跃 / 热门中概股**榜单 + 全球股票一键检索看 K 线与加自选。
+3. **实时消息** (`⌘/Ctrl+3`)：7×24 财经快讯与国内外公开资讯实时聚合，财经要闻醒目标识，点击在系统浏览器打开原文。
+4. **指数行情** (`⌘/Ctrl+4`)：覆盖中国 A 股与全球共 **37 个主要股指**，支持按地区一键切换，查看完整分时、五日与多周期 K 线及技术指标。
+5. **指数分析** (`⌘/Ctrl+5`)：内置中证红利全收益 `H00922`（含 `000922` 交易日历复核）与 `000922`，个人核验目录支持扩展 A 股与全球核心基准（`标普500 SPX / 纳指100 NDX100 / 恒生 HSI / 恒生科技 HSTECH / 日经225 N225 / 德国DAX30 GDAXI`），绘制 `±1.5σ` 对数回归通道并提供 H00922 通道位置提醒。
+6. **个股分析** (`⌘/Ctrl+6`)：支持沪深京 A 股、美股（NASDAQ/NYSE/AMEX）、港股、场内 ETF/LOF（前复权已收盘日线）与场外公募基金（单位净值严格隔离不混用），支持 `60日 / 120日 / 图上选起点 / 起止日期` 局部通道与双侧结构阶段观察。
+7. **自选股** (`⌘/Ctrl+7`)：支持 A 股、美股、港股、英股、ETF、全球股指与场外基金混合搜索添加，自动标注市场与原币种（`$` / `HK$` / `£`），支持置顶排序、日内波动区间与多周期 K 线。
+8. **持有统计 & 独立基金详情页** (`⌘/Ctrl+8`)：份额、估算市值与当日盈亏汇总，支持四项独立隐私掩码与多币种原币标注；点击股票直达详情不误写自选，点击场外基金打开独立详情页，严格区分「盘中估算」与「官方确认净值」。
+9. **应用设置与数据备份** (`⌘/Ctrl+9`)：浅色/深色/跟随系统主题、三档字体密度、金额单位、脱敏诊断日志、SHA-256 校验备份导出导入及本地历史数据目录只读导入。
 
 ---
 
@@ -138,7 +140,9 @@ npm run package:mac  # 打包 macOS Apple Silicon + Intel DMG / ZIP
 
 ## 🇺🇸 English Overview
 
-**FinDock** is an open-source, cross-platform (**macOS & Windows**) read-only desktop workstation for China A-shares, ETFs, indices, and mutual funds built with **Electron 34 + React 18 + TypeScript 5.7 + Vite 6 + Vitest 3**.
+**FinDock** is an open-source, cross-platform (**macOS & Windows**) read-only desktop workstation for **37 world stock indices, US/HK/global equities, China A-shares, ETFs, and mutual funds**, built with **Electron 34 + React 18 + TypeScript 5.7 + Vite 6 + Vitest 3**.
+
+- **Global Markets & 37 World Indices**: Americas (DJIA, S&P 500, NASDAQ, NDX100, TSX, BVSP, MXX), APAC & HK/TW (HSI, HSTECH, N225, KOSPI, TWII, SENSEX, STI, AS51, VNINDEX, JKSE), Europe (FTSE 100, DAX 30, CAC 40, Euro Stoxx 50, SMI, AEX, IBEX 35, FTSE MIB, RTS), China A-shares, plus US/HK/China ADR leaderboards and global ticker search.
 
 - **Native-Inspired Financial UI**: macOS `hiddenInset` + `vibrancy`, frameless Windows chrome with Win32 dialog freeze guards, independent Light/Dark/System palettes, directional trend pills, intraday range indicators, and strict `tabular-nums` alignment.
 - **High-DPI Multi-Period Market Chart**: Intraday, 5-day, daily/weekly/monthly, and minute candlestick Canvas charts with dynamic MA5/10/20/60 & BOLL overlays, anti-occlusion floating tooltips, and full-series `VOL / MACD / KDJ / RSI`.

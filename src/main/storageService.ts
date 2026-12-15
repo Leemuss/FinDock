@@ -48,6 +48,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export interface MarketCacheSnapshot {
   indices?: { data: MarketIndex[]; source: string; observedAt: string };
+  globalIndices?: { data: MarketIndex[]; source: string; observedAt: string };
+  globalHot?: Record<string, { data: StockQuote[]; source: string; observedAt: string }>;
   breadth?: { data: MarketBreadthSummary; source: string; observedAt: string };
   sectors?: { data: SectorPerformance[]; source: string; observedAt: string };
   news?: { data: MarketNewsItem[]; source: string; observedAt: string };

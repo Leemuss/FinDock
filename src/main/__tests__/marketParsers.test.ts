@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DIVIDEND_PRICE,
   DIVIDEND_TOTAL_RETURN,
+  findVerifiedIndex,
 } from '../../shared/domain/verifiedIndices';
 import {
   parseCsIndexHistory,
@@ -14,6 +15,7 @@ import {
   parseTongHuaShunSectors,
 } from '../marketDataService';
 import {
+  isValidSecurityAsset,
   makeSecurityAssetKey,
   parseFundUnitNavJs,
   parseSecurityPrices,
@@ -130,6 +132,67 @@ describe('Market & Analysis Parsers', () => {
     const navSnap = parseFundUnitNavJs(js, fundAsset, '2026-12-15T04:00:00Z', '2021-12-15');
     expect(navSnap.points.length).toBe(2);
     expect(navSnap.source).toBe('eastmoney.unit-nav');
+  });
+
+  it('validates and parses US, HK stocks and global benchmark indices cleanly', () => {
+    const nvda: SecurityAnalysisAsset = {
+      code: 'NVDA',
+      name: '英伟达',
+      market: 'US',
+      kind: 'Stock',
+      quoteId: '105.NVDA',
+      key: makeSecurityAssetKey('US', 'Stock', 'NVDA'),
+    };
+    const tencent: SecurityAnalysisAsset = {
+      code: '00700',
+      name: '腾讯控股',
+      market: 'HK',
+      kind: 'Stock',
+      quoteId: '116.00700',
+      key: makeSecurityAssetKey('HK', 'Stock', '00700'),
+    };
+    expect(isValidSecurityAsset(nvda)).toBe(true);
+    expect(isValidSecurityAsset(tencent)).toBe(true);
+    expect(isValidSecurityAsset({ ...tencent, quoteId: '105.00700' })).toBe(false);
+
+    const usSnap = parseSecurityPrices(
+      {
+        data: {
+          code: 'NVDA',
+          market: 105,
+          klines: [
+            '2026-12-11,135.2,138.4,140.1,134.8,32000000,4400000000',
+            '2026-12-14,139.0,142.5,143.2,138.1,28000000,3950000000',
+          ],
+        },
+      },
+      nvda,
+      '2026-12-15T04:00:00Z',
+      '2021-12-15',
+    );
+    expect(usSnap.points.length).toBe(2);
+    expect(usSnap.dataThrough).toBe('2026-12-14');
+
+    const spxDef = findVerifiedIndex('global:SPX:price')!;
+    const spxSnap = parseEastMoneyIndexHistory(
+      {
+        data: {
+          code: 'SPX',
+          market: 100,
+          name: '标普500',
+          klines: [
+            '2026-12-11,6050,6080,6090,6040,1000,0',
+            '2026-12-14,6082,6105,6115,6075,1100,0',
+          ],
+        },
+      },
+      spxDef,
+      '2015-01-01',
+      '2026-12-15',
+      '2026-12-15T04:00:00Z',
+    );
+    expect(spxSnap.points.length).toBe(2);
+    expect(spxSnap.points[1].close).toBeCloseTo(6105, 2);
   });
 
   it('deduplicates concurrent requests with SingleFlight', async () => {

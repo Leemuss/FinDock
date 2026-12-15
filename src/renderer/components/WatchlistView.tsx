@@ -19,7 +19,12 @@ import {
   StockSuggestion,
   SubIndicatorKey,
 } from '../../shared/types';
-import { displayAssetCode, isMutualFundId } from '../../shared/domain/assetIdentifier';
+import {
+  displayAssetCode,
+  getAssetMarketMeta,
+  isIndexId,
+  isMutualFundId,
+} from '../../shared/domain/assetIdentifier';
 import {
   changeClass,
   formatAmount,
@@ -83,6 +88,8 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   const activeQuote = activeCode ? quotes[activeCode] : undefined;
   const isTemporaryDetail = Boolean(activeCode && !watchlist.includes(activeCode));
   const activeIsFund = isMutualFundId(activeCode);
+  const activeIsIndex = isIndexId(activeCode);
+  const activeMeta = activeCode ? getAssetMarketMeta(activeCode) : null;
 
   useEffect(() => {
     const q = searchInput.trim();
@@ -203,7 +210,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
           <input
             className="input input-sm"
             style={{ paddingLeft: 29 }}
-            placeholder="添加股票 / ETF / 场外基金..."
+            placeholder="搜索 A股 / 美股 / 港股 / 指数 / 基金..."
             value={searchInput}
             onFocus={() => setDropdownOpen(true)}
             onChange={(e) => {
@@ -258,7 +265,9 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             rows.map((code, idx) => {
               const q = quotes[code];
               const isFund = isMutualFundId(code);
+              const meta = getAssetMarketMeta(code);
               const isSelected = activeCode === code;
+              const currPrefix = meta.isGlobal && meta.currencySymbol ? meta.currencySymbol : '';
               return (
                 <div
                   key={code}
@@ -280,12 +289,13 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         {q?.name || displayAssetCode(code)}
                       </div>
                       <div className="mono text-muted" style={{ fontSize: 10.5 }}>
-                        {displayAssetCode(code)} {isFund ? '· 基金' : ''}
+                        {displayAssetCode(code)}
+                        {meta.label !== 'A股' ? ` · ${meta.label}` : ''}
                       </div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div className={`tabular ${changeClass(q?.changePercent)}`} style={{ fontWeight: 700, fontSize: 13 }}>
-                        {q ? (isFund ? formatNav(q.price) : formatPrice(q.price)) : '--'}
+                        {q ? (isFund ? formatNav(q.price) : `${currPrefix}${formatPrice(q.price)}`) : '--'}
                       </div>
                       <div className={`tabular ${changeClass(q?.changePercent)}`} style={{ fontSize: 11 }}>
                         {q ? formatPercent(q.changePercent) : '--'}
@@ -362,6 +372,14 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       {activeQuote?.name || displayAssetCode(activeCode)}
                     </span>
                     <span className="badge badge-muted mono">{displayAssetCode(activeCode)}</span>
+                    {activeMeta && (
+                      <span className={`badge ${activeMeta.isGlobal ? 'badge-accent' : 'badge-muted'}`}>
+                        {activeMeta.label}
+                        {activeMeta.isGlobal && activeMeta.currency && activeMeta.currency !== '点'
+                          ? ` · ${activeMeta.currency}`
+                          : ''}
+                      </span>
+                    )}
                     {activeQuote?.valueKind === 'fund-estimate' && (
                       <span className="badge badge-warning">盘中估算</span>
                     )}
@@ -378,7 +396,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                       {activeQuote
                         ? activeIsFund
                           ? formatNav(activeQuote.price)
-                          : formatPrice(activeQuote.price)
+                          : `${activeMeta?.isGlobal ? activeMeta.currencySymbol : ''}${formatPrice(activeQuote.price)}`
                         : '--'}
                     </span>
                     <TrendPill value={activeQuote?.changePercent} size="md" />
@@ -517,6 +535,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             ) : (
               <MarketChart
                 code={activeCode}
+                isIndex={activeIsIndex}
                 period={period}
                 onPeriodChange={setPeriod}
                 adjust={adjust}

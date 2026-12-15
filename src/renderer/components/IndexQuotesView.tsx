@@ -1,15 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
   AdjustMode,
   AmountUnit,
   Candle,
   ChartPeriodKey,
+  GlobalRegion,
   IntradaySeries,
   MarketIndex,
   SubIndicatorKey,
 } from '../../shared/types';
-import { MAJOR_INDEX_SECIDS } from '../../shared/domain/assetIdentifier';
+import { ALL_WORLD_INDEX_CATALOG, MAJOR_INDEX_SECIDS } from '../../shared/domain/assetIdentifier';
 import {
   changeClass,
   formatAmount,
@@ -22,6 +23,7 @@ import { DayRangeBar, TrendPill } from './QuoteVisuals';
 
 interface IndexQuotesViewProps {
   indices: MarketIndex[];
+  globalIndices: MarketIndex[];
   selectedSecId: string;
   onSelectSecId: (secId: string) => void;
   subIndicator: SubIndicatorKey;
@@ -32,8 +34,19 @@ interface IndexQuotesViewProps {
   resolvedTheme: 'light' | 'dark';
 }
 
+type IndexRegionTab = GlobalRegion | 'all';
+
+const REGION_TABS: ReadonlyArray<{ key: IndexRegionTab; label: string }> = [
+  { key: 'cn', label: '中国 A 股' },
+  { key: 'americas', label: '美洲股指' },
+  { key: 'apac', label: '亚太港台' },
+  { key: 'europe', label: '欧洲股指' },
+  { key: 'all', label: '全球全部' },
+];
+
 export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
   indices,
+  globalIndices,
   selectedSecId,
   onSelectSecId,
   subIndicator,
@@ -43,18 +56,41 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
   amountUnit,
   resolvedTheme,
 }) => {
+  const [regionTab, setRegionTab] = useState<IndexRegionTab>('cn');
   const [period, setPeriod] = useState<ChartPeriodKey>('day');
   const [adjust, setAdjust] = useState<AdjustMode>('none');
   const [candles, setCandles] = useState<Candle[]>([]);
   const [intraday, setIntraday] = useState<IntradaySeries | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const allLiveIndices = useMemo(() => {
+    const map = new Map<string, MarketIndex>();
+    for (const item of indices) map.set(item.secId, item);
+    for (const item of globalIndices) map.set(item.secId, item);
+    return map;
+  }, [indices, globalIndices]);
+
+  // Keep region tab synced when caller navigates directly to a global index
+  useEffect(() => {
+    const meta = ALL_WORLD_INDEX_CATALOG.find((item) => item.secId === selectedSecId);
+    if (meta) {
+      setRegionTab((prev) => (prev === 'all' || prev === meta.region ? prev : meta.region));
+    }
+  }, [selectedSecId]);
+
+  const visibleCatalog = useMemo(() => {
+    if (regionTab === 'all') return ALL_WORLD_INDEX_CATALOG;
+    return ALL_WORLD_INDEX_CATALOG.filter((item) => item.region === regionTab);
+  }, [regionTab]);
+
+  const selectedMeta =
+    ALL_WORLD_INDEX_CATALOG.find((m) => m.secId === selectedSecId) ?? MAJOR_INDEX_SECIDS[0];
   const selected =
-    indices.find((i) => i.secId === selectedSecId) ??
-    indices[0] ?? {
-      code: MAJOR_INDEX_SECIDS[0].code,
-      secId: MAJOR_INDEX_SECIDS[0].secId,
-      name: MAJOR_INDEX_SECIDS[0].fallbackName,
+    allLiveIndices.get(selectedSecId) ??
+    allLiveIndices.get(selectedMeta.secId) ?? {
+      code: selectedMeta.code,
+      secId: selectedMeta.secId,
+      name: selectedMeta.fallbackName,
       price: 0,
       change: 0,
       changePercent: 0,
@@ -64,6 +100,8 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
       previousClose: 0,
       volume: 0,
       amount: 0,
+      region: selectedMeta.region,
+      currency: '点',
     };
 
   const loadChart = useCallback(
@@ -101,10 +139,52 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* Region Filter Bar */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
+        }}
+      >
+        <div className="segmented">
+          {REGION_TABS.map((tab) => {
+            const count =
+              tab.key === 'all'
+                ? ALL_WORLD_INDEX_CATALOG.length
+                : ALL_WORLD_INDEX_CATALOG.filter((m) => m.region === tab.key).length;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                className={`segmented-btn ${regionTab === tab.key ? 'active' : ''}`}
+                onClick={() => {
+                  setRegionTab(tab.key);
+                  const first =
+                    tab.key === 'all'
+                      ? ALL_WORLD_INDEX_CATALOG[0]
+                      : ALL_WORLD_INDEX_CATALOG.find((m) => m.region === tab.key);
+                  if (first && (tab.key !== 'all' && selectedMeta.region !== tab.key)) {
+                    onSelectSecId(first.secId);
+                  }
+                }}
+              >
+                {tab.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+        <span className="text-muted" style={{ fontSize: 11.5 }}>
+          支持中国 A 股与全球主要股指的分时、五日与多周期技术分析
+        </span>
+      </div>
+
       {/* Compact Ticker Strip */}
       <div className="ticker-ribbon">
-        {MAJOR_INDEX_SECIDS.map((meta) => {
-          const live = indices.find((x) => x.secId === meta.secId);
+        {visibleCatalog.map((meta) => {
+          const live = allLiveIndices.get(meta.secId);
           const isSelected = selected.secId === meta.secId;
           return (
             <button
@@ -137,9 +217,10 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
           }}
         >
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 18, fontWeight: 700 }}>{selected.name}</span>
               <span className="badge badge-muted mono">{selected.secId}</span>
+              <span className="badge badge-accent">{selectedMeta.country}</span>
             </div>
             <div className="quote-hero" style={{ marginTop: 8, alignItems: 'center' }}>
               <span className="quote-price-lg tabular">{formatPrice(selected.price)}</span>
@@ -183,11 +264,15 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
           </div>
           <div className="metric-cell">
             <span className="metric-label">成交量</span>
-            <span className="metric-value tabular">{formatVolume(selected.volume)}</span>
+            <span className="metric-value tabular">
+              {selected.volume > 0 ? formatVolume(selected.volume) : '--'}
+            </span>
           </div>
           <div className="metric-cell">
             <span className="metric-label">成交额</span>
-            <span className="metric-value tabular">{formatAmount(selected.amount, amountUnit)}</span>
+            <span className="metric-value tabular">
+              {selected.amount > 0 ? formatAmount(selected.amount, amountUnit) : '--'}
+            </span>
           </div>
         </div>
       </div>

@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FinDock（财坞）— 跨平台 macOS &amp; Windows A股与公募基金只读行情 · 多周期 K 线与对数回归通道工作台</title>
+    <title>FinDock（财坞）— 跨平台 macOS &amp; Windows 全球股市、国际股指与基金只读行情工作台</title>
     <meta
       name="description"
-      content="FinDock（财坞）是一款开源免费、纯本地只读的 macOS 与 Windows A股及公募基金桌面行情工作台。提供高分分时/五日/多周期K线与全序列技术指标、中证红利全收益对数回归通道(±1.5σ)、个股局部通道与阶段观察、持仓隐私统计及基金估值/确认净值分离展示。"
+      content="FinDock（财坞）是一款开源免费、纯本地只读的 macOS 与 Windows 全球股市、国际股指、A股及公募基金桌面行情工作台。收录 37 个全球主要股指，支持美股/港股/A股高分多周期 K 线与技术指标、±1.5σ 对数回归通道、持仓隐私统计及基金估值/确认净值分离展示。"
     />
     <meta
       name="keywords"
-      content="FinDock,财坞,A股行情软件,macOS看盘软件,Windows股票客户端,专业K线图,中证红利全收益,H00922,对数回归通道,基金估值,公募基金净值,Electron桌面金融工具,开源股票分析"
+      content="FinDock,财坞,全球股指,国际指数,美股行情,港股行情,A股行情软件,macOS看盘软件,Windows股票客户端,专业K线图,中证红利全收益,H00922,对数回归通道,基金估值,开源股票分析"
     />
     <link rel="canonical" href="https://leemuss.github.io/FinDock/" />
     <link rel="icon" type="image/svg+xml" href="./assets/findock-icon.svg" />
@@ -42,7 +42,7 @@
         "alternateName": "FinDock",
         "applicationCategory": "FinanceApplication",
         "operatingSystem": "macOS 12+, Windows 10, Windows 11",
-        "softwareVersion": "1.0.1",
+        "softwareVersion": "1.1.0",
         "license": "https://opensource.org/licenses/MIT",
         "url": "https://leemuss.github.io/FinDock/",
         "downloadUrl": "https://github.com/Leemuss/FinDock/releases/latest",
@@ -52,7 +52,7 @@
           "price": "0",
           "priceCurrency": "CNY"
         },
-        "description": "开源跨平台只读 A 股与公募基金行情桌面工作台，支持专业多周期 K 线、中证红利全收益对数回归通道与持仓隐私统计。"
+        "description": "开源跨平台只读全球股市、国际股指、A股与公募基金行情桌面工作台，支持 37 个全球主要股指、美股/港股/A股多周期 K 线与 ±1.5σ 对数回归通道。"
       }
     </script>
 
@@ -710,7 +710,7 @@
           >
             GitHub 源码
           </a>
-          <a class="btn btn-sm btn-primary" href="#download">免费下载 v1.0.1</a>
+          <a class="btn btn-sm btn-primary" href="#download">免费下载 v1.1.0</a>
         </div>
       </div>
     </header>
@@ -724,8 +724,7 @@
             对数回归通道装进原生桌面工作台
           </h1>
           <p class="hero-sub">
-            <strong>FinDock（财坞）</strong> 专为 A 股与公募基金长期观察者打造。融合通透的现代财经排版与
-            Apple HIG 原生质感，呈现分时/多周期 K 线、中证红利全收益 ±1.5σ 对数回归通道、个股局部通道阶段观察与持仓隐私统计。
+            <strong>FinDock（财坞）</strong> 专为全球股市与基金长期观察者打造。收录 <strong>37 个全球主要股指</strong>并支持美股、港股、A 股与公募基金检索，呈现多周期 K 线、±1.5σ 对数回归通道、个股局部通道阶段观察与持仓隐私统计。
           </p>
 
           <div class="hero-cta">
@@ -734,7 +733,7 @@
               id="primaryDlBtn"
               href="https://github.com/Leemuss/FinDock/releases/latest"
             >
-              立即下载 FinDock v1.0.1
+              立即下载 FinDock v1.1.0
             </a>
             <a
               class="btn"
@@ -770,12 +769,13 @@
                   H00922 对数回归通道 (±1.5σ)
                 </button>
               </div>
-              <span style="font-size: 11.5px; color: var(--text-3)">FinDock 1.0.1</span>
+              <span style="font-size: 11.5px; color: var(--text-3)">FinDock 1.1.0</span>
             </div>
 
             <div class="app-body">
               <div class="mock-sidebar">
                 <div class="mock-nav">市场概览</div>
+                <div class="mock-nav">全球市场</div>
                 <div class="mock-nav">实时消息</div>
                 <div class="mock-nav">指数行情</div>
                 <div class="mock-nav" id="navChannel">指数分析</div>
@@ -910,11 +910,19 @@
       <section class="block" id="features">
         <div class="container">
           <div class="section-head">
-            <h2>八大核心模块，专为理性看盘与长周期分析打造</h2>
+            <h2>九大核心模块，一站纵览全球股指与理性长周期分析</h2>
             <p>告别弹窗广告、推销消息与卡顿控件，保留数据真实性与原生桌面级交互体验。</p>
           </div>
 
           <div class="bento-grid">
+            <article class="bento-card">
+              <div class="bento-icon">🌐</div>
+              <h3>37 个全球股指与美/港股检索</h3>
+              <p>
+                涵盖道琼斯、标普500、纳指100、恒生、恒生科技、日经225、富时100、德国DAX30等 27 个国际股指与 10 个 A 股指数，并支持美股/港股/中概股活跃榜与全市场搜索加自选。
+              </p>
+            </article>
+
             <article class="bento-card">
               <div class="bento-icon">K</div>
               <h3>多周期专业 K 线与分时图</h3>
@@ -927,23 +935,15 @@
               <div class="bento-icon">σ</div>
               <h3>指数对数回归通道 (±1.5σ)</h3>
               <p>
-                内置中证红利全收益 H00922（含 000922 交易日历校验）与官方核验目录（红利低波、央企红利、沪深300），精准区分实际区间涨幅与复利年化/月化/周化，并提供通道位置提醒。
+                内置中证红利全收益 H00922 与官方核验目录（覆盖 A 股红利宽基及标普500/纳指100/恒生/恒生科技/日经225/德国DAX30），精准区分实际区间涨幅与复利年化/月化/周化。
               </p>
             </article>
 
             <article class="bento-card">
               <div class="bento-icon">◈</div>
-              <h3>个股局部通道与阶段观察</h3>
+              <h3>全球个股局部通道与阶段观察</h3>
               <p>
-                支持沪深京 A 股、场内 ETF/LOF（前复权收盘）与场外公募基金（单位净值严格隔离），支持 60日 / 120日 / 图上选起点 / 起止日期局部通道与双侧结构状态机（阶段性转稳/转弱/失效）。
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <div class="bento-icon">⌘</div>
-              <h3>通透现代的跨平台桌面质感</h3>
-              <p>
-                独立设计的浅色/深色/跟随系统语义色板，融合带方向箭头的涨跌胶囊、日内区间可视化滑条、macOS 原生毛玻璃侧栏与 Windows 融合无边框顶栏，全局快捷键一步切换。
+                支持沪深京 A 股、美股、港股、ETF/LOF（前复权收盘）与场外公募基金（单位净值严格隔离），支持 60日 / 120日 / 图上选起点 / 起止日期局部通道与双侧结构状态机。
               </p>
             </article>
 
@@ -951,7 +951,7 @@
               <div class="bento-icon">¥</div>
               <h3>持仓隐私统计与独立基金页</h3>
               <p>
-                支持份额、金额、当日涨跌额、顶部合计四项独立掩码隐私开关；点击场外基金直达独立详情页，严格分离「盘中估算」与「官方确认净值」，绝不用估算冒充确认值。
+                支持份额、金额、当日涨跌额、顶部合计四项独立掩码隐私开关与多币种原币展示；点击场外基金直达独立详情页，严格分离「盘中估算」与「官方确认净值」。
               </p>
             </article>
 
@@ -969,7 +969,7 @@
       <section class="block" id="download">
         <div class="container">
           <div class="section-head">
-            <h2>下载 FinDock（财坞）v1.0.1</h2>
+            <h2>下载 FinDock（财坞）v1.1.0</h2>
             <p>完全开源免费（MIT License），安装包通过 GitHub Actions 官方流水线自动化构建。</p>
           </div>
 
@@ -984,21 +984,21 @@
               <div class="dl-links">
                 <a
                   class="dl-item"
-                  href="https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-1.0.1-mac-arm64.dmg"
+                  href="https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-arm64.dmg"
                 >
                   <div>
                     <div>Apple Silicon (M1 / M2 / M3 / M4)</div>
-                    <div class="dl-sub">FinDock-1.0.1-mac-arm64.dmg</div>
+                    <div class="dl-sub">FinDock-1.1.0-mac-arm64.dmg</div>
                   </div>
                   <span>下载 DMG →</span>
                 </a>
                 <a
                   class="dl-item"
-                  href="https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-1.0.1-mac-x64.dmg"
+                  href="https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-1.1.0-mac-x64.dmg"
                 >
                   <div>
                     <div>Intel 芯片 Mac</div>
-                    <div class="dl-sub">FinDock-1.0.1-mac-x64.dmg</div>
+                    <div class="dl-sub">FinDock-1.1.0-mac-x64.dmg</div>
                   </div>
                   <span>下载 DMG →</span>
                 </a>
@@ -1015,21 +1015,21 @@
               <div class="dl-links">
                 <a
                   class="dl-item"
-                  href="https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-Setup-1.0.1.exe"
+                  href="https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Setup-1.1.0.exe"
                 >
                   <div>
                     <div>Windows 标准安装版 (NSIS)</div>
-                    <div class="dl-sub">FinDock-Setup-1.0.1.exe</div>
+                    <div class="dl-sub">FinDock-Setup-1.1.0.exe</div>
                   </div>
                   <span>下载安装版 →</span>
                 </a>
                 <a
                   class="dl-item"
-                  href="https://github.com/Leemuss/FinDock/releases/download/v1.0.1/FinDock-Portable-1.0.1.exe"
+                  href="https://github.com/Leemuss/FinDock/releases/download/v1.1.0/FinDock-Portable-1.1.0.exe"
                 >
                   <div>
                     <div>Windows 绿色便携版 (Portable)</div>
-                    <div class="dl-sub">FinDock-Portable-1.0.1.exe</div>
+                    <div class="dl-sub">FinDock-Portable-1.1.0.exe</div>
                   </div>
                   <span>下载便携版 →</span>
                 </a>
@@ -1154,11 +1154,11 @@
       const primaryBtn = document.getElementById('primaryDlBtn');
       if (ua.includes('mac')) {
         document.getElementById('cardMac')?.classList.add('highlight');
-        primaryBtn.textContent = '下载 macOS 版本 (v1.0.1)';
+        primaryBtn.textContent = '下载 macOS 版本 (v1.1.0)';
         primaryBtn.href = '#download';
       } else if (ua.includes('win')) {
         document.getElementById('cardWin')?.classList.add('highlight');
-        primaryBtn.textContent = '下载 Windows 版本 (v1.0.1)';
+        primaryBtn.textContent = '下载 Windows 版本 (v1.1.0)';
         primaryBtn.href = '#download';
       }
     </script>

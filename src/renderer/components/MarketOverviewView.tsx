@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, BarChart3, Flame, RefreshCw, TrendingUp } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Flame,
+  Globe,
+  RefreshCw,
+  TrendingUp,
+} from 'lucide-react';
 import { AmountUnit, MarketIndex, OverviewBundle, SectorPerformance } from '../../shared/types';
 import {
   changeClass,
@@ -17,9 +26,21 @@ interface MarketOverviewViewProps {
   amountUnit: AmountUnit;
   onRefresh: () => void;
   onInspectIndex: (index: MarketIndex) => void;
+  onOpenGlobalMarket: () => void;
 }
 
 type SectorSort = 'changeDesc' | 'inflowDesc' | 'inflowAsc';
+
+const OVERVIEW_GLOBAL_HIGHLIGHTS = [
+  '100.DJIA',
+  '100.SPX',
+  '100.NDX100',
+  '100.HSI',
+  '124.HSTECH',
+  '100.N225',
+  '100.FTSE',
+  '100.GDAXI',
+];
 
 export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
   overview,
@@ -27,12 +48,21 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
   amountUnit,
   onRefresh,
   onInspectIndex,
+  onOpenGlobalMarket,
 }) => {
   const [sectorSort, setSectorSort] = useState<SectorSort>('changeDesc');
 
   const indices = overview?.indices.data ?? [];
+  const globalIndices = overview?.globalIndices?.data ?? [];
   const breadth = overview?.breadth.data ?? null;
   const sectors = overview?.sectors.data ?? [];
+
+  const highlightedGlobalIndices = useMemo(() => {
+    const byId = new Map(globalIndices.map((g) => [g.secId, g]));
+    return OVERVIEW_GLOBAL_HIGHLIGHTS.map((id) => byId.get(id)).filter(
+      (item): item is MarketIndex => Boolean(item),
+    );
+  }, [globalIndices]);
 
   const sortedSectors = useMemo(() => {
     const copy = [...sectors];
@@ -109,6 +139,42 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Compact Global Benchmark Indices Ribbon */}
+      {highlightedGlobalIndices.length > 0 && (
+        <section>
+          <div className="card-header" style={{ marginBottom: 8 }}>
+            <div className="card-title">
+              <Globe size={15} />
+              <span>全球主要股指速览</span>
+              <span className="badge badge-muted">共收录 {globalIndices.length} 个国际股指</span>
+            </div>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onOpenGlobalMarket}>
+              <span>进入全球市场</span>
+              <ArrowRight size={12.5} />
+            </button>
+          </div>
+          <div className="ticker-ribbon">
+            {highlightedGlobalIndices.map((idx) => (
+              <button
+                key={idx.secId}
+                type="button"
+                className="ticker-card"
+                onClick={() => onInspectIndex(idx)}
+                title="点击查看该国际股指分时与多周期 K 线"
+              >
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ fontWeight: 650, fontSize: 12.5 }}>{idx.name}</div>
+                  <div className="tabular" style={{ fontSize: 14.5, fontWeight: 700, marginTop: 2 }}>
+                    {formatPrice(idx.price)}
+                  </div>
+                </div>
+                <TrendPill value={idx.changePercent} size="sm" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Two-Column Bento: Market Breadth + Leading Sectors Snapshot */}
       <div className="overview-bento-row">

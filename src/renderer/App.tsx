@@ -4,6 +4,7 @@ import {
   BarChart3,
   CandlestickChart,
   Compass,
+  Globe,
   LineChart,
   Minus,
   Monitor,
@@ -22,6 +23,7 @@ import {
   AppPage,
   AppSettings,
   DatasetResult,
+  GlobalMarketBundle,
   HoldingRecord,
   MarketIndex,
   MarketNewsItem,
@@ -34,6 +36,7 @@ import { isMutualFundId, MAJOR_INDEX_SECIDS } from '../shared/domain/assetIdenti
 import { getAshareTradingSession } from '../shared/domain/marketBreadth';
 import { FinDockLogo } from './components/FinDockLogo';
 import { FundDetailView } from './components/FundDetailView';
+import { GlobalMarketView } from './components/GlobalMarketView';
 import { HoldingsView } from './components/HoldingsView';
 import { IndexAnalysisView } from './components/IndexAnalysisView';
 import { IndexQuotesView } from './components/IndexQuotesView';
@@ -72,49 +75,57 @@ const NAV_ITEMS: ReadonlyArray<{
   {
     key: 'overview',
     label: '市场概览',
-    subtitle: '主要指数、全市场广度与行业主力资金流',
+    subtitle: 'A 股主要指数、全球股指速览、全市场广度与行业主力资金流',
     section: 'market',
     shortcut: '1',
     icon: BarChart3,
+  },
+  {
+    key: 'global',
+    label: '全球市场',
+    subtitle: '27 个国际主要股指与美股 / 港股 / 中概股实时行情检索',
+    section: 'market',
+    shortcut: '2',
+    icon: Globe,
   },
   {
     key: 'news',
     label: '实时消息',
     subtitle: '东方财富 7×24 快讯与国内外公开资讯聚合',
     section: 'market',
-    shortcut: '2',
+    shortcut: '3',
     icon: Newspaper,
   },
   {
     key: 'indices',
     label: '指数行情',
-    subtitle: '分时、五日与多周期专业 K 线及技术指标',
+    subtitle: '中国 A 股与全球 37 个股指 · 分时、五日与多周期 K 线指标',
     section: 'market',
-    shortcut: '3',
+    shortcut: '4',
     icon: CandlestickChart,
   },
   {
     key: 'index-analysis',
     label: '指数分析',
-    subtitle: '中证红利全收益与核验目录 · 对数回归通道 (±1.5σ)',
+    subtitle: '中证红利全收益与全球核验基准 · 对数回归通道 (±1.5σ)',
     section: 'analysis',
-    shortcut: '4',
+    shortcut: '5',
     icon: LineChart,
   },
   {
     key: 'security-analysis',
     label: '个股分析',
-    subtitle: 'A 股 / ETF 前复权与场外基金净值 · 局部通道与阶段观察',
+    subtitle: 'A 股 / 美股 / 港股 / ETF 前复权与基金净值 · 局部通道观察',
     section: 'analysis',
-    shortcut: '5',
+    shortcut: '6',
     icon: Compass,
   },
   {
     key: 'watchlist',
     label: '自选股',
-    subtitle: '自选标的实时报价、日内区间与多周期 K 线',
+    subtitle: 'A 股 / 美股 / 港股 / 全球股指与基金实时报价与 K 线',
     section: 'portfolio',
-    shortcut: '6',
+    shortcut: '7',
     icon: Star,
   },
   {
@@ -122,7 +133,7 @@ const NAV_ITEMS: ReadonlyArray<{
     label: '持有统计',
     subtitle: '份额市值统计、隐私掩码与基金估值/确认净值钻取',
     section: 'portfolio',
-    shortcut: '7',
+    shortcut: '8',
     icon: Wallet,
   },
   {
@@ -130,7 +141,7 @@ const NAV_ITEMS: ReadonlyArray<{
     label: '应用设置',
     subtitle: '外观密度、隐私默认、数据备份与历史目录导入',
     section: 'portfolio',
-    shortcut: '8',
+    shortcut: '9',
     icon: Settings,
   },
 ];
@@ -141,13 +152,15 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.0.1');
+  const [appVersion, setAppVersion] = useState('1.1.0');
   const [isMaximized, setIsMaximized] = useState(false);
 
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
   const [overview, setOverview] = useState<OverviewBundle | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
+  const [globalBundle, setGlobalBundle] = useState<GlobalMarketBundle | null>(null);
+  const [globalLoading, setGlobalLoading] = useState(false);
   const [newsResult, setNewsResult] = useState<DatasetResult<MarketNewsItem[]> | null>(null);
   const [newsLoading, setNewsLoading] = useState(false);
   const [quotes, setQuotes] = useState<Record<string, StockQuote>>({});
@@ -192,6 +205,17 @@ export const App: React.FC = () => {
       setLastUpdatedIso(res.indices.meta.observedAt);
     } finally {
       setOverviewLoading(false);
+    }
+  }, []);
+
+  const refreshGlobalMarket = useCallback(async (force = false) => {
+    setGlobalLoading(true);
+    try {
+      const res = await window.finDockApi.getGlobalMarket(force);
+      setGlobalBundle(res);
+      setLastUpdatedIso(res.indices.meta.observedAt);
+    } finally {
+      setGlobalLoading(false);
     }
   }, []);
 
@@ -254,7 +278,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.0.0'),
+        window.finDockApi.getAppVersion().catch(() => '1.1.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
       ]);
       setSettings(loadedSettings);
@@ -285,17 +309,24 @@ export const App: React.FC = () => {
     };
   }, [refreshOverview]);
 
-  // Lazy load news when entering News page
+  // Lazy load news & global market when entering those pages
   useEffect(() => {
     if (page === 'news' && !newsResult) {
       void refreshNews(false);
     }
-  }, [page, newsResult, refreshNews]);
+    if (page === 'global' && !globalBundle) {
+      void refreshGlobalMarket(false);
+    }
+  }, [page, newsResult, globalBundle, refreshNews, refreshGlobalMarket]);
 
-  // Live auto-refresh loop during A-share trading sessions
+  // Live auto-refresh loop (A-share hours for domestic pages; continuous for Global Market)
   useEffect(() => {
     const intervalMs = Math.max(10, settings.refreshIntervalSeconds || 15) * 1000;
     const timer = window.setInterval(() => {
+      if (page === 'global') {
+        void refreshGlobalMarket(false);
+        return;
+      }
       if (!getAshareTradingSession().isLive) return;
       if (page === 'overview' || page === 'indices') {
         void refreshOverview(false);
@@ -304,7 +335,7 @@ export const App: React.FC = () => {
       }
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [page, settings.refreshIntervalSeconds, refreshOverview, refreshQuotes]);
+  }, [page, settings.refreshIntervalSeconds, refreshOverview, refreshGlobalMarket, refreshQuotes]);
 
   // Independent Apple HIG Light/Dark & Font Density application
   useEffect(() => {
@@ -337,13 +368,14 @@ export const App: React.FC = () => {
       } else if (e.key.toLowerCase() === 'r') {
         e.preventDefault();
         if (page === 'overview' || page === 'indices') void refreshOverview(true);
+        else if (page === 'global') void refreshGlobalMarket(true);
         else if (page === 'news') void refreshNews(true);
         else if (page === 'watchlist' || page === 'holdings') void refreshQuotes(undefined, true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [page, refreshOverview, refreshNews, refreshQuotes]);
+  }, [page, refreshOverview, refreshGlobalMarket, refreshNews, refreshQuotes]);
 
   const handleCycleTheme = () => {
     const next = THEME_CYCLE[(THEME_CYCLE.indexOf(settings.theme) + 1) % THEME_CYCLE.length];
@@ -370,6 +402,17 @@ export const App: React.FC = () => {
       setPage('watchlist');
       void refreshQuotes([identifier], false);
     }
+  };
+
+  const handleAddWatchlistFromGlobal = async (identifier: string, label?: string) => {
+    if (watchlist.includes(identifier)) {
+      showToast('info', `${label || identifier} 已在自选列表中`);
+      return;
+    }
+    const saved = await window.finDockApi.saveWatchlist([identifier, ...watchlist]);
+    setWatchlist(saved);
+    void refreshQuotes([identifier], false);
+    showToast('success', `已添加 ${label || identifier} 到自选股`);
   };
 
   const activeNav = NAV_ITEMS.find((n) => n.key === page) ?? NAV_ITEMS[0];
@@ -411,7 +454,7 @@ export const App: React.FC = () => {
           <FinDockLogo size={32} />
           <div className="brand-meta">
             <span className="brand-name">FinDock 财坞</span>
-            <span className="brand-sub">A 股与基金看盘工作台</span>
+            <span className="brand-sub">全球股市与基金看盘工作台</span>
           </div>
         </div>
 
@@ -484,6 +527,7 @@ export const App: React.FC = () => {
               title={`刷新当前视图 (${modKey}R)`}
               onClick={() => {
                 if (page === 'overview' || page === 'indices') void refreshOverview(true);
+                else if (page === 'global') void refreshGlobalMarket(true);
                 else if (page === 'news') void refreshNews(true);
                 else if (page === 'watchlist' || page === 'holdings')
                   void refreshQuotes(undefined, true);
@@ -491,7 +535,7 @@ export const App: React.FC = () => {
             >
               <RefreshCw
                 size={14}
-                className={overviewLoading || newsLoading ? 'spin' : ''}
+                className={overviewLoading || globalLoading || newsLoading ? 'spin' : ''}
               />
             </button>
 
@@ -534,6 +578,20 @@ export const App: React.FC = () => {
               amountUnit={settings.amountUnit}
               onRefresh={() => void refreshOverview(true)}
               onInspectIndex={handleInspectIndex}
+              onOpenGlobalMarket={() => setPage('global')}
+            />
+          )}
+
+          {page === 'global' && (
+            <GlobalMarketView
+              bundle={globalBundle}
+              loading={globalLoading}
+              watchlist={watchlist}
+              amountUnit={settings.amountUnit}
+              onRefresh={() => void refreshGlobalMarket(true)}
+              onInspectIndex={handleInspectIndex}
+              onInspectStock={handleInspectHoldingAsset}
+              onAddWatchlist={handleAddWatchlistFromGlobal}
             />
           )}
 
@@ -548,6 +606,7 @@ export const App: React.FC = () => {
           {page === 'indices' && (
             <IndexQuotesView
               indices={overview?.indices.data ?? []}
+              globalIndices={globalBundle?.indices.data ?? overview?.globalIndices?.data ?? []}
               selectedSecId={selectedIndexSecId}
               onSelectSecId={setSelectedIndexSecId}
               subIndicator={settings.chartSubIndicator}

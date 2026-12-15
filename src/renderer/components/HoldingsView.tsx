@@ -7,7 +7,11 @@ import {
   StockQuote,
   StockSuggestion,
 } from '../../shared/types';
-import { displayAssetCode, isMutualFundId } from '../../shared/domain/assetIdentifier';
+import {
+  displayAssetCode,
+  getAssetMarketMeta,
+  isMutualFundId,
+} from '../../shared/domain/assetIdentifier';
 import { changeClass, formatAmount, formatNav, formatPercent, formatPrice } from '../utils/format';
 
 interface HoldingsViewProps {
@@ -95,9 +99,15 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
             ? h.quantity * q.change
             : (liveValue * pct) / (100 + pct)
           : 0;
-      return { holding: h, quote: q, isFund, liveValue, pct, dayPnl };
+      const meta = getAssetMarketMeta(h.code);
+      return { holding: h, quote: q, isFund, meta, liveValue, pct, dayPnl };
     });
   }, [holdings, quotes]);
+
+  const hasMultiCurrency = useMemo(() => {
+    const currencies = new Set(rows.map((r) => r.meta.currency || 'CNY'));
+    return currencies.size > 1;
+  }, [rows]);
 
   const totalValue = rows.reduce((sum, r) => sum + r.liveValue, 0);
   const totalDayPnl = rows.reduce((sum, r) => sum + r.dayPnl, 0);
@@ -113,6 +123,9 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
             <Wallet size={15} />
             <span>持有资产统计</span>
             <span className="badge badge-muted">{holdings.length} 项</span>
+            {hasMultiCurrency && (
+              <span className="badge badge-warning">含多币种持仓 · 明细按原币种计价</span>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {(
@@ -200,7 +213,7 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
           <input
             className="input input-sm"
             style={{ paddingLeft: 29 }}
-            placeholder="搜索代码或名称（股票 / ETF / 场外基金）"
+            placeholder="搜索代码或名称（A 股 / 美股 / 港股 / ETF / 场外基金）"
             value={searchInput}
             onChange={(e) => {
               setSearchInput(e.target.value);
@@ -279,7 +292,9 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ holding, quote, isFund, liveValue, pct, dayPnl }) => (
+                {rows.map(({ holding, quote, isFund, meta, liveValue, pct, dayPnl }) => {
+                  const currPrefix = meta.isGlobal && meta.currencySymbol ? meta.currencySymbol : '';
+                  return (
                   <tr key={holding.code}>
                     <td>
                       <button
@@ -302,6 +317,11 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
                           <span className="mono text-muted" style={{ fontSize: 11 }}>
                             {displayAssetCode(holding.code)}
                           </span>
+                          {meta.isGlobal && (
+                            <span className="badge badge-accent">
+                              {meta.label} · {meta.currency}
+                            </span>
+                          )}
                           {quote?.valueKind === 'fund-estimate' && (
                             <span className="badge badge-warning">盘中估算</span>
                           )}
@@ -312,7 +332,11 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
                       </button>
                     </td>
                     <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                      {quote ? (isFund ? formatNav(quote.price) : formatPrice(quote.price)) : '--'}
+                      {quote
+                        ? isFund
+                          ? formatNav(quote.price)
+                          : `${currPrefix}${formatPrice(quote.price)}`
+                        : '--'}
                     </td>
                     <td className={`text-right tabular ${changeClass(pct)}`} style={{ fontWeight: 650 }}>
                       {quote ? formatPercent(pct) : '--'}
@@ -325,10 +349,10 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
                           : '--'}
                     </td>
                     <td className="text-right tabular" style={{ fontWeight: 600 }}>
-                      {privacy.hideAmount ? '****' : formatAmount(liveValue, amountUnit)}
+                      {privacy.hideAmount ? '****' : `${currPrefix}${formatAmount(liveValue, amountUnit)}`}
                     </td>
                     <td className={`text-right tabular ${changeClass(dayPnl)}`} style={{ fontWeight: 650 }}>
-                      {privacy.hidePnl ? '****' : formatAmount(dayPnl, amountUnit, true)}
+                      {privacy.hidePnl ? '****' : `${currPrefix}${formatAmount(dayPnl, amountUnit, true)}`}
                     </td>
                     <td className="text-right">
                       <button
@@ -341,7 +365,8 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

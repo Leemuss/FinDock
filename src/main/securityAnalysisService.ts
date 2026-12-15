@@ -31,7 +31,23 @@ export function makeSecurityAssetKey(
 }
 
 export function isValidSecurityAsset(asset: SecurityAnalysisAsset): boolean {
-  if (!/^\d{6}$/.test(asset.code) || !asset.name.trim()) return false;
+  if (!asset.name.trim()) return false;
+  if (asset.market === 'US') {
+    return (
+      /^[A-Za-z0-9._-]{1,14}$/.test(asset.code) &&
+      (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
+      /^(105|106|107)\.[A-Za-z0-9._-]{1,14}$/.test(asset.quoteId) &&
+      asset.quoteId.toUpperCase().endsWith(`.${asset.code.toUpperCase()}`)
+    );
+  }
+  if (asset.market === 'HK') {
+    return (
+      /^\d{5}$/.test(asset.code) &&
+      (asset.kind === 'Stock' || asset.kind === 'ListedFund') &&
+      asset.quoteId === `116.${asset.code}`
+    );
+  }
+  if (!/^\d{6}$/.test(asset.code)) return false;
   if (asset.market === 'OffExchange') {
     return asset.kind === 'UnitNav' && asset.quoteId === '';
   }
@@ -54,10 +70,12 @@ export function parseSecurityPrices(
   fromIso: string,
 ): SecurityAnalysisSnapshot {
   const data = root.data as Record<string, unknown> | undefined;
+  const respCode = String(data?.code ?? '').toUpperCase();
+  const respMarket = String(data?.market ?? '');
   if (
     !data ||
-    String(data.code ?? '') !== asset.code ||
-    `${String(data.market ?? '')}.${asset.code}` !== asset.quoteId
+    respCode !== asset.code.toUpperCase() ||
+    `${respMarket}.${respCode}` !== asset.quoteId.toUpperCase()
   ) {
     throw new Error('Price identity mismatch.');
   }
@@ -165,7 +183,8 @@ export class SecurityAnalysisService {
     const [listed, otc] = await Promise.all([
       this.http
         .getJson<Record<string, unknown>>(
-          `https://searchapi.eastmoney.com/api/suggest/get?input=${escaped}&type=14&count=36`,
+          'https://search-codetable.eastmoney.com/codetable/search/web' +
+            `?client=web&clientType=webSuggest&clientVersion=lastest&keyword=${escaped}&pageIndex=1&pageSize=24&securityFilter=`,
           { referer: 'https://quote.eastmoney.com/', timeoutMs: 8000 },
         )
         .then((doc) => this.parseListedSearch(doc))
@@ -179,8 +198,9 @@ export class SecurityAnalysisService {
         .catch(() => null),
     ]);
 
+    const upper = trimmed.toUpperCase();
     const assets = [...(listed ?? []), ...(otc ?? [])].sort(
-      (a, b) => Number(b.code === trimmed) - Number(a.code === trimmed),
+      (a, b) => Number(b.code.toUpperCase() === upper) - Number(a.code.toUpperCase() === upper),
     );
     return {
       assets,
@@ -190,43 +210,44 @@ export class SecurityAnalysisService {
   }
 
   private parseListedSearch(root: Record<string, unknown>): SecurityAnalysisAsset[] {
-    const table = root.QuotationCodeTable as Record<string, unknown> | undefined;
-    const rows = Array.isArray(table?.Data) ? (table!.Data as Record<string, unknown>[]) : [];
+    const rows = Array.isArray(root.result) ? (root.result as Record<string, unknown>[]) : [];
     const result: SecurityAnalysisAsset[] = [];
     const seen = new Set<string>();
 
     for (const row of rows) {
-      const marketType = String(row.MarketType ?? '');
-      const mktNum = String(row.MktNum ?? '');
-      const classify = String(row.Classify ?? '');
-      const secType = String(row.SecurityType ?? '');
-      const secTypeName = String(row.SecurityTypeName ?? '');
-      const isFund = classify === 'Fund' && secType === '8' && secTypeName === '基金';
+      const mktNum = Number(row.market);
+      const secTypeName = String(row.securityTypeName ?? '');
+      const smallType = Number(row.smallType);
+      const rawCode = String(row.code ?? '').trim();
+      const name = String(row.shortName ?? '').trim();
+      if (!rawCode || !name || !Number.isFinite(mktNum)) continue;
 
       let market: SecurityAnalysisMarket | null = null;
-      if (marketType === '1' && mktNum === '1' && (classify === 'AStock' || classify === 'Fund')) {
+      let kind: SecurityAnalysisKind = 'Stock';
+      let code = rawCode;
+      let quoteId = `${mktNum}.${rawCode}`;
+
+      if (mktNum === 1 && ['沪A', '科创板', '基金'].includes(secTypeName)) {
         market = 'Shanghai';
-      } else if (
-        marketType === '2' &&
-        mktNum === '0' &&
-        (classify === 'AStock' || classify === 'Fund')
-      ) {
+        kind = secTypeName === '基金' ? 'ListedFund' : 'Stock';
+      } else if (mktNum === 0 && ['深A', '创业板', '基金'].includes(secTypeName)) {
         market = 'Shenzhen';
-      } else if (
-        marketType === '_TB' &&
-        mktNum === '0' &&
-        classify === 'NEEQ' &&
-        secType === '27' &&
-        secTypeName === '京A'
-      ) {
+        kind = secTypeName === '基金' ? 'ListedFund' : 'Stock';
+      } else if (mktNum === 0 && secTypeName === '京A') {
         market = 'Beijing';
+        kind = 'Stock';
+      } else if (mktNum === 105 || mktNum === 106 || mktNum === 107) {
+        market = 'US';
+        code = rawCode.toUpperCase();
+        quoteId = `${mktNum}.${code}`;
+        kind = smallType === 5 ? 'ListedFund' : 'Stock';
+      } else if (mktNum === 116 && /^\d{5}$/.test(rawCode)) {
+        market = 'HK';
+        kind = 'Stock';
+        quoteId = `116.${rawCode}`;
       }
 
-      if (!market || !(isFund || classify === 'AStock' || classify === 'NEEQ')) continue;
-      const code = String(row.Code ?? '');
-      const name = String(row.Name ?? '');
-      const quoteId = String(row.QuoteID ?? '');
-      const kind: SecurityAnalysisKind = isFund ? 'ListedFund' : 'Stock';
+      if (!market) continue;
       const asset: SecurityAnalysisAsset = {
         code,
         name,
@@ -238,7 +259,7 @@ export class SecurityAnalysisService {
       if (isValidSecurityAsset(asset) && !seen.has(asset.key)) {
         seen.add(asset.key);
         result.push(asset);
-        if (result.length >= 12) break;
+        if (result.length >= 16) break;
       }
     }
     return result;

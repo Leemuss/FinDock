@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_WORLD_INDEX_CATALOG,
   displayAssetCode,
+  getAssetMarketMeta,
+  GLOBAL_INDEX_CATALOG,
+  isGlobalStockId,
+  isIndexId,
   isListedFundCode,
   isMutualFundId,
+  makeGlobalStockId,
+  makeIndexId,
   normalizeAssetIdentifier,
   toEastMoneySecId,
   toTencentSymbol,
 } from '../../shared/domain/assetIdentifier';
+import { findVerifiedIndex, searchLocalVerifiedIndices } from '../../shared/domain/verifiedIndices';
 import {
   calculateBoll,
   calculateKdj,
@@ -63,9 +71,51 @@ describe('assetIdentifier', () => {
 
     expect(toEastMoneySecId('600519')).toBe('1.600519');
     expect(toEastMoneySecId('000001')).toBe('0.000001');
+    expect(toEastMoneySecId('920001')).toBe('0.920001');
     expect(toEastMoneySecId('index:1.000300')).toBe('1.000300');
     expect(toTencentSymbol('1.000001')).toBe('sh000001');
     expect(toTencentSymbol('0.399006')).toBe('sz399006');
+    expect(toTencentSymbol('920001')).toBe('bj920001');
+  });
+
+  it('normalizes global stocks, world indices, market metadata, and catalogs', () => {
+    expect(makeGlobalStockId(105, 'nvda')).toBe('global:105.NVDA');
+    expect(normalizeAssetIdentifier('global:105.nvda')).toBe('global:105.NVDA');
+    expect(normalizeAssetIdentifier('global:116.00700')).toBe('global:116.00700');
+    expect(normalizeAssetIdentifier('index:100.SPX')).toBe('index:100.SPX');
+    expect(normalizeAssetIdentifier('index:124.HSTECH')).toBe('index:124.HSTECH');
+    expect(makeIndexId('100.NDX100')).toBe('index:100.NDX100');
+
+    expect(isGlobalStockId('global:105.NVDA')).toBe(true);
+    expect(isIndexId('index:100.SPX')).toBe(true);
+    expect(displayAssetCode('global:105.NVDA')).toBe('NVDA');
+    expect(displayAssetCode('global:116.00700')).toBe('00700');
+    expect(displayAssetCode('index:124.HSTECH')).toBe('HSTECH');
+    expect(toEastMoneySecId('global:105.NVDA')).toBe('105.NVDA');
+    expect(toEastMoneySecId('index:100.SPX')).toBe('100.SPX');
+
+    const usMeta = getAssetMarketMeta('global:105.NVDA');
+    expect(usMeta.label).toBe('美股');
+    expect(usMeta.currency).toBe('USD');
+    expect(usMeta.currencySymbol).toBe('$');
+    expect(usMeta.isGlobal).toBe(true);
+
+    const hkMeta = getAssetMarketMeta('global:116.00700');
+    expect(hkMeta.label).toBe('港股');
+    expect(hkMeta.currency).toBe('HKD');
+    expect(hkMeta.currencySymbol).toBe('HK$');
+
+    const idxMeta = getAssetMarketMeta('index:100.SPX');
+    expect(idxMeta.label).toBe('国际指数');
+    expect(idxMeta.isGlobal).toBe(true);
+
+    expect(GLOBAL_INDEX_CATALOG.length).toBe(27);
+    expect(ALL_WORLD_INDEX_CATALOG.length).toBe(37);
+    expect(new Set(ALL_WORLD_INDEX_CATALOG.map((x) => x.secId)).size).toBe(37);
+
+    expect(findVerifiedIndex('global:SPX:price')?.nameZh).toBe('标普500');
+    expect(searchLocalVerifiedIndices('标普').some((c) => c.code === 'SPX')).toBe(true);
+    expect(searchLocalVerifiedIndices('HSTECH').some((c) => c.code === 'HSTECH')).toBe(true);
   });
 });
 

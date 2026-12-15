@@ -308,35 +308,35 @@ export class IndexAnalysisService {
     }
 
     try {
-      const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(trimmed)}&type=14&count=20`;
+      const url =
+        'https://search-codetable.eastmoney.com/codetable/search/web' +
+        `?client=web&clientType=webSuggest&clientVersion=lastest&keyword=${encodeURIComponent(trimmed)}&pageIndex=1&pageSize=20&securityFilter=`;
       const doc = await this.http.getJson<Record<string, unknown>>(url, {
         referer: 'https://quote.eastmoney.com/',
         timeoutMs: 7000,
       });
-      const table = doc.QuotationCodeTable as Record<string, unknown> | undefined;
-      const rows = Array.isArray(table?.Data) ? (table!.Data as Record<string, unknown>[]) : [];
+      const rows = Array.isArray(doc.result) ? (doc.result as Record<string, unknown>[]) : [];
 
       const byKey = new Map<string, IndexCandidate>();
       for (const item of localMatches) byKey.set(item.key, item);
 
       for (const row of rows) {
-        if (
-          String(row.SecurityTypeName ?? '') !== '指数' ||
-          !['5', '11'].includes(String(row.SecurityType ?? '')) ||
-          !['Index', '24'].includes(String(row.Classify ?? ''))
-        ) {
+        if (String(row.securityTypeName ?? '') !== '指数') {
           continue;
         }
-        const code = String(row.Code ?? '');
-        const name = String(row.Name ?? '');
-        const market = String(row.MktNum ?? '');
-        if (!['1', '2'].includes(market) || String(row.QuoteID ?? '') !== `${market}.${code}`) {
+        const code = String(row.code ?? '').trim();
+        const name = String(row.shortName ?? '').trim();
+        const market = String(row.market ?? '').trim();
+        if (!code || !name || !['0', '1', '2', '100', '124'].includes(market)) {
           continue;
         }
         const verified = ALL_VERIFIED_INDICES.find(
-          (d) => d.code === code && d.historyRoute?.provider === 'eastmoney.daily',
+          (d) =>
+            d.code.toUpperCase() === code.toUpperCase() &&
+            d.historyRoute?.provider === 'eastmoney.daily' &&
+            String(d.historyRoute?.market) === market,
         );
-        if (verified && String(verified.historyRoute?.market) === market) {
+        if (verified) {
           byKey.set(verified.id, {
             key: verified.id,
             code: verified.code,
@@ -361,7 +361,7 @@ export class IndexAnalysisService {
           }
         }
       }
-      return Array.from(byKey.values()).slice(0, 20);
+      return Array.from(byKey.values()).slice(0, 24);
     } catch {
       return localMatches;
     }

@@ -1,9 +1,9 @@
 {
   "name": "findock",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "Leemuss",
   "license": "MIT",
-  "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only A-share & mutual fund market workstation with multi-period K-line charts and log-regression channel analysis",
+  "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only global stock, world index, A-share & mutual fund desktop workstation with multi-period K-line charts and log-regression channel analysis",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "concurrently -k \"npm run dev:renderer\" \"npm run dev:main\"",

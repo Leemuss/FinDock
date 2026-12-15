@@ -34,6 +34,7 @@ import {
   formatPrice,
   formatSigned,
 } from '../utils/format';
+import { IntradayOrderFlowPanel } from './IntradayOrderFlowPanel';
 import { MarketChart } from './MarketChart';
 import { QuoteStatusLine, StockQuoteMetricsStrip } from './QuoteMetricsStrip';
 import { DayRangeBar, TrendPill } from './QuoteVisuals';
@@ -517,23 +518,32 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                 <span>场外公募基金不生成伪 K 线，请点击上方「打开基金详情页」查看确认净值曲线与盘中估值。</span>
               </div>
             ) : (
-              <MarketChart
-                code={activeCode}
-                isIndex={activeIsIndex}
-                period={period}
-                onPeriodChange={setPeriod}
-                adjust={adjust}
-                onAdjustChange={onAdjustChange}
-                subIndicator={subIndicator}
-                onSubIndicatorChange={onSubIndicatorChange}
-                showBoll={showBoll}
-                onToggleBoll={onToggleBoll}
-                candles={candles}
-                intraday={intraday}
-                loading={chartLoading}
-                height={445}
-                resolvedTheme={resolvedTheme}
-              />
+              <>
+                <MarketChart
+                  code={activeCode}
+                  isIndex={activeIsIndex}
+                  period={period}
+                  onPeriodChange={setPeriod}
+                  adjust={adjust}
+                  onAdjustChange={onAdjustChange}
+                  subIndicator={subIndicator}
+                  onSubIndicatorChange={onSubIndicatorChange}
+                  showBoll={showBoll}
+                  onToggleBoll={onToggleBoll}
+                  candles={candles}
+                  intraday={intraday}
+                  loading={chartLoading}
+                  height={445}
+                  resolvedTheme={resolvedTheme}
+                />
+                {!activeIsIndex && (
+                  <IntradayOrderFlowPanel
+                    code={activeCode}
+                    amountUnit={amountUnit}
+                    resolvedTheme={resolvedTheme}
+                  />
+                )}
+              </>
             )}
           </>
         )}

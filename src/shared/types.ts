@@ -7,6 +7,8 @@ export type AppPage =
   | 'global'
   | 'news'
   | 'indices'
+  | 'screener'
+  | 'daily-data'
   | 'index-analysis'
   | 'security-analysis'
   | 'watchlist'
@@ -616,6 +618,221 @@ export interface GlobalMarketBundle {
   chinaAdr: DatasetResult<StockQuote[]>;
 }
 
+export type StockDealSide = 'buy' | 'sell' | 'neutral';
+
+export interface StockDealItem {
+  time: string;
+  price: number;
+  lots: number;
+  dealCount: number;
+  amount: number;
+  side: StockDealSide;
+  tier: 'normal' | 'large' | 'super';
+}
+
+export interface StockDealsSnapshot {
+  code: string;
+  preClose: number;
+  items: StockDealItem[];
+  buyAmount: number;
+  sellAmount: number;
+  largeOrderCount: number;
+}
+
+export interface IntradayFlowPoint {
+  time: string;
+  main: number;
+  superLarge: number;
+  large: number;
+  medium: number;
+  small: number;
+}
+
+export interface DailyFlowRecord {
+  date: string;
+  close: number | null;
+  changePercent: number | null;
+  main: number;
+  superLarge: number;
+  large: number;
+  medium: number;
+  small: number;
+  mainRatio: number | null;
+}
+
+export interface StockCapitalFlowSnapshot {
+  code: string;
+  name: string;
+  intraday: IntradayFlowPoint[];
+  daily: DailyFlowRecord[];
+  latest: IntradayFlowPoint | null;
+}
+
+export type ScreenerMarketBoard = 'all' | 'sh-main' | 'sz-main' | 'cyb' | 'kcb';
+export type ScreenerIndexScope = 'all' | 'hs300' | 'sz50' | 'zz500' | 'zz1000' | 'cy50';
+export type ScreenerSortField =
+  | 'NET_INFLOW'
+  | 'CHANGE_RATE'
+  | 'DEAL_AMOUNT'
+  | 'TURNOVERRATE'
+  | 'VOLUME_RATIO'
+  | 'ZXGXL'
+  | 'ROE_WEIGHT'
+  | 'PE9'
+  | 'PBNEWMRQ'
+  | 'NETPROFIT_YOY_RATIO'
+  | 'TOTAL_MARKET_CAP';
+
+export interface StockScreenerCriteria {
+  market?: ScreenerMarketBoard;
+  indexScope?: ScreenerIndexScope;
+  industry?: string;
+  concept?: string;
+  changeMin?: number | null;
+  changeMax?: number | null;
+  turnoverMin?: number | null;
+  turnoverMax?: number | null;
+  volumeRatioMin?: number | null;
+  peMin?: number | null;
+  peMax?: number | null;
+  pbMin?: number | null;
+  pbMax?: number | null;
+  dividendMin?: number | null;
+  roeMin?: number | null;
+  profitGrowthMin?: number | null;
+  revenueGrowthMin?: number | null;
+  marketCapMinYi?: number | null;
+  marketCapMaxYi?: number | null;
+  netInflowMinWan?: number | null;
+  sortBy?: ScreenerSortField;
+  sortOrder?: 'desc' | 'asc';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ScreenerStockItem {
+  code: string;
+  name: string;
+  price: number;
+  changePercent: number;
+  turnoverRate: number | null;
+  volumeRatio: number | null;
+  amount: number;
+  netInflow: number | null;
+  peTtm: number | null;
+  pbMrq: number | null;
+  dividendYield: number | null;
+  roe: number | null;
+  profitGrowth: number | null;
+  revenueGrowth: number | null;
+  totalMarketCap: number | null;
+  floatMarketCap: number | null;
+  industry: string;
+  concepts: string[];
+  tradeDate: string;
+}
+
+export interface StockScreenerPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  items: ScreenerStockItem[];
+  tradeDate: string | null;
+}
+
+export type DailyDataTab =
+  | 'stocks'
+  | 'capital-flow'
+  | 'zt-pool'
+  | 'lhb'
+  | 'block-trade'
+  | 'dividend'
+  | 'etf';
+
+export interface DailyZtPoolItem {
+  code: string;
+  name: string;
+  price: number;
+  changePercent: number;
+  amount: number;
+  floatMarketCap: number;
+  turnoverRate: number;
+  continuousDays: number;
+  firstSealTime: string;
+  lastSealTime: string;
+  sealFunds: number;
+  openTimes: number;
+  industry: string;
+  limitStats: string;
+}
+
+export interface DailyLhbItem {
+  tradeDate: string;
+  code: string;
+  name: string;
+  closePrice: number;
+  changePercent: number;
+  turnoverRate: number | null;
+  netBuyAmount: number;
+  buyAmount: number;
+  sellAmount: number;
+  dealAmountRatio: number | null;
+  reason: string;
+  seatSummary: string;
+}
+
+export interface DailyBlockTradeItem {
+  tradeDate: string;
+  code: string;
+  name: string;
+  dealPrice: number;
+  closePrice: number;
+  premiumRatio: number | null;
+  volume: number;
+  amount: number;
+  buyer: string;
+  seller: string;
+}
+
+export interface DailyDividendItem {
+  code: string;
+  name: string;
+  planProfile: string;
+  pretaxBonusRmb: number | null;
+  bonusRatio: number | null;
+  transferRatio: number | null;
+  progress: string;
+  reportDate: string;
+  noticeDate: string;
+  recordDate: string;
+  exDividendDate: string;
+}
+
+export interface DailyEtfItem {
+  code: string;
+  name: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  open: number;
+  high: number;
+  low: number;
+  previousClose: number;
+  volume: number;
+  amount: number;
+  tickTime: string;
+}
+
+export type DailyDataPayload =
+  | { tab: 'stocks'; page: StockScreenerPage }
+  | { tab: 'capital-flow'; page: StockScreenerPage }
+  | { tab: 'zt-pool'; tradeDate: string; total: number; items: DailyZtPoolItem[] }
+  | { tab: 'lhb'; total: number; page: number; pageSize: number; items: DailyLhbItem[] }
+  | { tab: 'block-trade'; total: number; page: number; pageSize: number; items: DailyBlockTradeItem[] }
+  | { tab: 'dividend'; total: number; page: number; pageSize: number; items: DailyDividendItem[] }
+  | { tab: 'etf'; total: number; page: number; pageSize: number; items: DailyEtfItem[] };
+
 export interface FinDockApi {
   getPlatform: () => NodeJS.Platform;
   getAppVersion: () => Promise<string>;
@@ -715,4 +932,27 @@ export interface FinDockApi {
   onRealtimeQuote: (callback: (tick: RealtimeQuoteTick) => void) => () => void;
   onRealtimeIntraday: (callback: (tick: RealtimeIntradayTick) => void) => () => void;
   onRealtimeStatus: (callback: (status: RealtimeStreamStatus) => void) => () => void;
+
+  // Intraday Order Flow, Stock Screener & Daily Data Center
+  getStockDeals: (
+    code: string,
+    count?: number,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<StockDealsSnapshot>>;
+  getStockCapitalFlow: (
+    code: string,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<StockCapitalFlowSnapshot>>;
+  screenStocks: (
+    criteria: StockScreenerCriteria,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<StockScreenerPage>>;
+  getDailyMarketData: (params: {
+    tab: DailyDataTab;
+    sortBy?: string;
+    sortOrder?: 'desc' | 'asc';
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<DailyDataPayload>>;
 }

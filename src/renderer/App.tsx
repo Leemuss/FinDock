@@ -4,6 +4,8 @@ import {
   BarChart3,
   CandlestickChart,
   Compass,
+  Database,
+  Filter,
   Globe,
   LineChart,
   Minus,
@@ -40,6 +42,7 @@ import {
 } from '../shared/types';
 import { isMutualFundId, MAJOR_INDEX_SECIDS } from '../shared/domain/assetIdentifier';
 import { getAshareTradingSession } from '../shared/domain/marketBreadth';
+import { DailyDataView } from './components/DailyDataView';
 import { FinDockLogo } from './components/FinDockLogo';
 import { FundDetailView } from './components/FundDetailView';
 import { GlobalMarketView } from './components/GlobalMarketView';
@@ -52,6 +55,7 @@ import { SectorDetailView } from './components/SectorDetailView';
 import { SecurityAnalysisView } from './components/SecurityAnalysisView';
 import { SettingsView } from './components/SettingsView';
 import { StockQuickLookModal } from './components/StockQuickLookModal';
+import { StockScreenerView } from './components/StockScreenerView';
 import { UpdateModal } from './components/UpdateModal';
 import { WatchlistView } from './components/WatchlistView';
 import { formatClockTime } from './utils/format';
@@ -81,7 +85,7 @@ const NAV_ITEMS: ReadonlyArray<{
   key: AppPage;
   label: string;
   subtitle: string;
-  section: 'market' | 'analysis' | 'portfolio';
+  section: 'market' | 'screener' | 'analysis' | 'portfolio';
   shortcut: string;
   icon: React.ComponentType<{ size?: number | string }>;
 }> = [
@@ -118,11 +122,27 @@ const NAV_ITEMS: ReadonlyArray<{
     icon: CandlestickChart,
   },
   {
+    key: 'screener',
+    label: '综合选股',
+    subtitle: '多维基本面、行情与主力资金实时条件组合选股（参考 myhhub/stock）',
+    section: 'screener',
+    shortcut: '5',
+    icon: Filter,
+  },
+  {
+    key: 'daily-data',
+    label: '每日数据',
+    subtitle: '每日股票、主力资金流、涨停复盘、龙虎榜、大宗交易、分红与 ETF 全景',
+    section: 'screener',
+    shortcut: '6',
+    icon: Database,
+  },
+  {
     key: 'index-analysis',
     label: '指数分析',
     subtitle: '中证红利全收益与全球核验基准 · 对数回归通道 (±1.5σ)',
     section: 'analysis',
-    shortcut: '5',
+    shortcut: '7',
     icon: LineChart,
   },
   {
@@ -130,15 +150,15 @@ const NAV_ITEMS: ReadonlyArray<{
     label: '个股分析',
     subtitle: 'A 股 / 美股 / 港股 / ETF 前复权与基金净值 · 局部通道观察',
     section: 'analysis',
-    shortcut: '6',
+    shortcut: '8',
     icon: Compass,
   },
   {
     key: 'watchlist',
     label: '自选股',
-    subtitle: 'A 股 / 美股 / 港股 / 全球股指与基金实时报价与 K 线',
+    subtitle: 'A 股 / 美股 / 港股 / 全球股指与基金实时报价、逐笔成交与 K 线',
     section: 'portfolio',
-    shortcut: '7',
+    shortcut: '9',
     icon: Star,
   },
   {
@@ -146,15 +166,15 @@ const NAV_ITEMS: ReadonlyArray<{
     label: '持有统计',
     subtitle: '份额市值统计、隐私掩码与基金估值/确认净值钻取',
     section: 'portfolio',
-    shortcut: '8',
+    shortcut: '0',
     icon: Wallet,
   },
   {
     key: 'settings',
     label: '应用设置',
-    subtitle: '外观密度、隐私默认、数据备份与历史目录导入',
+    subtitle: '外观密度、实时推送、数据备份、热更新与开源致谢',
     section: 'portfolio',
-    shortcut: '9',
+    shortcut: ',',
     icon: Settings,
   },
 ];
@@ -165,7 +185,7 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.3.1');
+  const [appVersion, setAppVersion] = useState('1.4.0');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -307,7 +327,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.3.1'),
+        window.finDockApi.getAppVersion().catch(() => '1.4.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
         window.finDockApi.getRealtimeStatus().catch(() => null),
@@ -509,21 +529,16 @@ export const App: React.FC = () => {
     return () => media.removeEventListener('change', apply);
   }, [settings.theme, settings.fontDensity]);
 
-  // Desktop keyboard shortcuts (Cmd/Ctrl+1..8, Cmd/Ctrl+,, Cmd/Ctrl+R)
+  // Desktop keyboard shortcuts (Cmd/Ctrl+1..9, 0, ,, R)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
-      const idx = Number(e.key);
-      if (idx >= 1 && idx <= NAV_ITEMS.length) {
+      const matched = NAV_ITEMS.find((item) => item.shortcut === e.key);
+      if (matched) {
         e.preventDefault();
         setActiveFundDetailId(null);
         setActiveSector(null);
-        setPage(NAV_ITEMS[idx - 1].key);
-      } else if (e.key === ',') {
-        e.preventDefault();
-        setActiveFundDetailId(null);
-        setActiveSector(null);
-        setPage('settings');
+        setPage(matched.key);
       } else if (e.key.toLowerCase() === 'r') {
         e.preventDefault();
         if (page === 'overview' || page === 'indices') void refreshOverview(true);
@@ -686,7 +701,10 @@ export const App: React.FC = () => {
 
   const activeNav = NAV_ITEMS.find((n) => n.key === page) ?? NAV_ITEMS[0];
 
-  const renderNavSection = (section: 'market' | 'analysis' | 'portfolio', title: string) => (
+  const renderNavSection = (
+    section: 'market' | 'screener' | 'analysis' | 'portfolio',
+    title: string,
+  ) => (
     <div key={section}>
       <div className="nav-section-label">{title}</div>
       {NAV_ITEMS.filter((item) => item.section === section).map((item) => {
@@ -730,6 +748,7 @@ export const App: React.FC = () => {
 
         <nav className="nav-list" aria-label="主导航">
           {renderNavSection('market', '行情与资讯')}
+          {renderNavSection('screener', '选股与每日数据')}
           {renderNavSection('analysis', '量化通道分析')}
           {renderNavSection('portfolio', '资产与偏好')}
         </nav>
@@ -948,6 +967,24 @@ export const App: React.FC = () => {
               streamStatus={streamStatus}
               liveIntraday={streamIntraday}
               onPeriodNotify={setIndexPeriod}
+            />
+          )}
+
+          {page === 'screener' && (
+            <StockScreenerView
+              watchlist={watchlist}
+              amountUnit={settings.amountUnit}
+              onInspectStock={handleOpenQuickLook}
+              onAddWatchlist={handleAddWatchlistFromGlobal}
+            />
+          )}
+
+          {page === 'daily-data' && (
+            <DailyDataView
+              watchlist={watchlist}
+              amountUnit={settings.amountUnit}
+              onInspectStock={handleOpenQuickLook}
+              onAddWatchlist={handleAddWatchlistFromGlobal}
             />
           )}
 

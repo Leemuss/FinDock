@@ -1,7 +1,7 @@
 {
   "name": "findock",
-  "version": "1.3.1",
-  "minCoreVersion": "1.3.1",
+  "version": "1.4.0",
+  "minCoreVersion": "1.4.0",
   "author": "Leemuss",
   "license": "MIT",
   "description": "FinDock 财坞 — Cross-platform (macOS & Windows) read-only global stock, world index, A-share & mutual fund desktop workstation with multi-period K-line charts and log-regression channel analysis",

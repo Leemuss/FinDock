@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildXuanguFilter,
+  parseBlockTradeItems,
+  parseDailyCapitalFlow,
+  parseDividendItems,
+  parseIntradayCapitalFlow,
+  parseLhbItems,
+  parseSinaEtfItems,
+  parseStockDeals,
+  parseXuanguItems,
+  parseZtPoolItems,
+} from '../screenerAndDailyService';
+
+describe('Screener, Daily Data & Intraday Order Flow Parsers', () => {
+  it('parses tick-by-tick intraday deals with buy/sell classification and large-order tiers', () => {
+    const snap = parseStockDeals(
+      '600519',
+      [
+        '14:56:13,1525.86,2,2,2', // 305,172 -> normal buy
+        '14:56:43,1525.80,4,3,1', // 610,320 -> large sell
+        '15:00:01,1525.00,10,6,2', // 1,525,000 -> super buy
+      ],
+      1539.8,
+      false,
+    );
+
+    expect(snap.items).toHaveLength(3);
+    // Latest first
+    expect(snap.items[0].time).toBe('15:00:01');
+    expect(snap.items[0].side).toBe('buy');
+    expect(snap.items[0].tier).toBe('super');
+    expect(snap.items[0].amount).toBeCloseTo(1_525_000, 1);
+
+    expect(snap.items[1].side).toBe('sell');
+    expect(snap.items[1].tier).toBe('large');
+    expect(snap.largeOrderCount).toBe(2);
+    expect(snap.buyAmount).toBeCloseTo(1_830_172, 1);
+    expect(snap.sellAmount).toBeCloseTo(610_320, 1);
+  });
+
+  it('parses minute-level and daily main-force capital flow rows cleanly', () => {
+    const intraday = parseIntradayCapitalFlow([
+      '2026-12-15 09:31,-287759.0,0.0,133559.0,-5534866.0,5247107.0',
+      '2026-12-15 09:34,16678656.0,-92523.0,-16586134.0,235144.0,16443512.0',
+    ]);
+    expect(intraday).toHaveLength(2);
+    expect(intraday[1].main).toBe(16678656);
+    expect(intraday[1].superLarge).toBe(16443512);
+    expect(intraday[1].large).toBe(235144);
+    expect(intraday[1].superLarge + intraday[1].large).toBe(intraday[1].main);
+
+    const daily = parseDailyCapitalFlow([
+      '2026-12-14,-332713760.0,-268490.0,332982240.0,-335135888.0,2422128.0,-7.81,-0.01,7.81,-7.86,0.06,1539.80,-0.14,0,0',
+      '2026-12-15,155544736.0,-291750.0,-155252976.0,123548256.0,31996480.0,3.52,-0.01,-3.51,2.79,0.72,1525.00,-0.96,0,0',
+    ]);
+    expect(daily).toHaveLength(2);
+    // Latest trading day first
+    expect(daily[0].date).toBe('2026-12-15');
+    expect(daily[0].mainRatio).toBe(3.52);
+    expect(daily[0].close).toBe(1525);
+  });
+
+  it('builds sanitized server-side xuangu filter expressions accurately', () => {
+    const filter = buildXuanguFilter({
+      market: 'kcb',
+      indexScope: 'hs300',
+      industry: '半导体");DROP',
+      concept: '人工智能',
+      changeMin: 2,
+      peMin: 0.01,
+      peMax: 30,
+      dividendMin: 3,
+      roeMin: 10,
+      marketCapMinYi: 100,
+      netInflowMinWan: 3000,
+    });
+    expect(filter).toContain('(NEW_PRICE>0)');
+    expect(filter).toContain('(MARKET in ("上交所科创板"))');
+    expect(filter).toContain('(IS_HS300="是")');
+    // Quotes, parens, and semicolons must be stripped from literal strings
+    expect(filter).toContain('(INDUSTRY="半导体DROP")');
+    expect(filter).toContain('(CONCEPT in ("人工智能"))');
+    expect(filter).toContain('(CHANGE_RATE>=2)');
+    expect(filter).toContain('(PE9>=0.01)(PE9<=30)');
+    expect(filter).toContain('(ZXGXL>=3)');
+    expect(filter).toContain('(ROE_WEIGHT>=10)');
+    expect(filter).toContain('(TOTAL_MARKET_CAP>=10000000000)');
+    expect(filter).toContain('(NET_INFLOW>=30000000)');
+  });
+
+  it('parses xuangu screener rows, limit-up pool, LHB, block trades, dividends and Sina ETFs', () => {
+    const screened = parseXuanguItems([
+      {
+        SECURITY_CODE: '300502',
+        SECURITY_NAME_ABBR: '新易盛',
+        NEW_PRICE: 189,
+        CHANGE_RATE: 2.81,
+        TURNOVERRATE: 5.26,
+        VOLUME_RATIO: 0.92,
+        DEAL_AMOUNT: 12264471342.64,
+        NET_INFLOW: 1363325472,
+        PE9: 18.08,
+        PBNEWMRQ: 9.43,
+        ZXGXL: 0.38,
+        ROE_WEIGHT: 49.22,
+        NETPROFIT_YOY_RATIO: 79.74,
+        TOI_YOY_RATIO: 85.1,
+        TOTAL_MARKET_CAP: 263605345164,
+        FREE_CAP: 240000000000,
+        INDUSTRY: '通信设备',
+        CONCEPT: ['CPO概念', '算力概念'],
+        MAX_TRADE_DATE: '2026-12-15',
+      },
+    ]);
+    expect(screened[0].code).toBe('300502');
+    expect(screened[0].concepts).toEqual(['CPO概念', '算力概念']);
+
+    const zt = parseZtPoolItems([
+      {
+        c: '600719',
+        n: '大连热电',
+        p: 7460,
+        zdp: 10.03,
+        amount: 83501899,
+        ltsz: 3018313016,
+        hs: 2.77,
+        lbc: 3,
+        fbt: 92502,
+        lbt: 92502,
+        fund: 108386026,
+        zbc: 0,
+        hybk: '电力',
+        zttj: { days: 3, ct: 3 },
+      },
+    ]);
+    expect(zt[0].price).toBeCloseTo(7.46, 2);
+    expect(zt[0].firstSealTime).toBe('09:25:02');
+    expect(zt[0].limitStats).toBe('3天3板');
+
+    const lhb = parseLhbItems([
+      {
+        TRADE_DATE: '2026-12-14 00:00:00',
+        SECURITY_CODE: '000555',
+        SECURITY_NAME_ABBR: '神州信息',
+        CLOSE_PRICE: 15,
+        CHANGE_RATE: 3.31,
+        TURNOVERRATE: 19.38,
+        BILLBOARD_NET_AMT: 299037276.81,
+        BILLBOARD_BUY_AMT: 494091869.67,
+        BILLBOARD_SELL_AMT: 195054592.86,
+        DEAL_AMOUNT_RATIO: 25.17,
+        EXPLANATION: '日振幅值达到15%的前5只证券',
+        EXPLAIN: '普通席位买入',
+      },
+    ]);
+    expect(lhb[0].tradeDate).toBe('2026-12-14');
+    expect(lhb[0].netBuyAmount).toBeCloseTo(299037276.81, 2);
+
+    const blocks = parseBlockTradeItems([
+      {
+        TRADE_DATE: '2026-12-14 00:00:00',
+        SECURITY_CODE: '511990',
+        SECURITY_NAME_ABBR: '华宝添益A',
+        DEAL_PRICE: 100,
+        CLOSE_PRICE: 100,
+        PREMIUM_RATIO: -0.025,
+        DEAL_VOLUME: 10000000,
+        DEAL_AMT: 1000000000,
+        BUYER_NAME: '中信证券北京天通苑营业部',
+        SELLER_NAME: '中信证券北京分公司',
+      },
+    ]);
+    expect(blocks[0].premiumRatio).toBe(-2.5);
+
+    const divs = parseDividendItems([
+      {
+        SECURITY_CODE: '600163',
+        SECURITY_NAME_ABBR: '中闽能源',
+        IMPL_PLAN_PROFILE: '10派0.47元(含税)',
+        PRETAX_BONUS_RMB: 0.47,
+        ASSIGN_PROGRESS: '董事会决议通过',
+        REPORT_DATE: '2026-09-30 00:00:00',
+        PLAN_NOTICE_DATE: '2026-12-15 00:00:00',
+      },
+    ]);
+    expect(divs[0].planProfile).toBe('10派0.47元(含税)');
+    expect(divs[0].noticeDate).toBe('2026-12-15');
+
+    const etfs = parseSinaEtfItems([
+      {
+        code: '511360',
+        name: '短融ETF海富通',
+        trade: '114.298',
+        pricechange: '0.005',
+        changepercent: '0.004',
+        open: '114.298',
+        high: '114.299',
+        low: '114.297',
+        settlement: '114.293',
+        volume: 328946176,
+        amount: 37597862168,
+        ticktime: '15:31:05',
+      },
+    ]);
+    expect(etfs[0].code).toBe('511360');
+    expect(etfs[0].price).toBeCloseTo(114.298, 3);
+  });
+});

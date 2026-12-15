@@ -48,7 +48,13 @@ export class HttpClient {
         ...(options.headers ?? {}),
       };
       if (options.referer) {
-        headers.Referer = options.referer;
+        try {
+          // Chromium electron.net.fetch enforces strict-origin-when-cross-origin and rejects
+          // cross-origin Referer headers with subpaths (net::ERR_BLOCKED_BY_CLIENT).
+          headers.Referer = `${new URL(options.referer).origin}/`;
+        } catch {
+          headers.Referer = options.referer;
+        }
       }
 
       const response = await this.fetchImpl(url, {

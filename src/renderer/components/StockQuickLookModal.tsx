@@ -28,6 +28,7 @@ import {
   formatPrice,
   formatSigned,
 } from '../utils/format';
+import { IntradayOrderFlowPanel } from './IntradayOrderFlowPanel';
 import { MarketChart } from './MarketChart';
 import { QuoteStatusLine, StockQuoteMetricsStrip } from './QuoteMetricsStrip';
 import { DayRangeBar, TrendPill } from './QuoteVisuals';
@@ -331,6 +332,15 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
             height={425}
             resolvedTheme={resolvedTheme}
           />
+
+          {!isIndex && (
+            <IntradayOrderFlowPanel
+              code={code}
+              amountUnit={amountUnit}
+              resolvedTheme={resolvedTheme}
+              compact
+            />
+          )}
         </div>
       </div>
     </div>

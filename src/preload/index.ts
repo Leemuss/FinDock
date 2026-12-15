@@ -3,6 +3,7 @@ import {
   AdjustMode,
   AppSettings,
   ChartPeriodKey,
+  DailyDataTab,
   FinDockApi,
   HoldingRecord,
   IndexVerification,
@@ -11,6 +12,7 @@ import {
   RealtimeStreamStatus,
   SectorStockSort,
   SecurityAnalysisAsset,
+  StockScreenerCriteria,
   UpdateState,
 } from '../shared/types';
 
@@ -122,6 +124,21 @@ const api: FinDockApi = {
     ipcRenderer.on('stream:status', listener);
     return () => ipcRenderer.removeListener('stream:status', listener);
   },
+
+  getStockDeals: (code: string, count = 60, forceRefresh = false) =>
+    ipcRenderer.invoke('market:deals', code, count, forceRefresh),
+  getStockCapitalFlow: (code: string, forceRefresh = false) =>
+    ipcRenderer.invoke('market:capitalFlow', code, forceRefresh),
+  screenStocks: (criteria: StockScreenerCriteria, forceRefresh = false) =>
+    ipcRenderer.invoke('screener:query', criteria, forceRefresh),
+  getDailyMarketData: (params: {
+    tab: DailyDataTab;
+    sortBy?: string;
+    sortOrder?: 'desc' | 'asc';
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('dailyData:query', params),
 };
 
 contextBridge.exposeInMainWorld('finDockApi', api);

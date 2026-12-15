@@ -4,16 +4,19 @@ import {
   AdjustMode,
   AppSettings,
   ChartPeriodKey,
+  DailyDataTab,
   HoldingRecord,
   IndexVerification,
   SectorStockSort,
   SecurityAnalysisAsset,
+  StockScreenerCriteria,
 } from '../shared/types';
 import { HttpClient } from './httpClient';
 import { IndexAnalysisService } from './indexAnalysisService';
 import { DiagnosticLogger } from './logger';
 import { MarketDataService } from './marketDataService';
 import { RealtimeStreamService } from './realtimeStreamService';
+import { ScreenerAndDailyService } from './screenerAndDailyService';
 import { SecurityAnalysisService } from './securityAnalysisService';
 import { StorageService } from './storageService';
 import { createAppTrayIcon } from './trayIcon';
@@ -32,6 +35,7 @@ let indexAnalysisService: IndexAnalysisService | null = null;
 let securityAnalysisService: SecurityAnalysisService | null = null;
 let updateService: UpdateService | null = null;
 let realtimeStreamService: RealtimeStreamService | null = null;
+let screenerDailyService: ScreenerAndDailyService | null = null;
 let loadingHotPatch = false;
 
 process.on('uncaughtException', (err) => {
@@ -277,6 +281,7 @@ function registerIpcHandlers(
   securitySvc: SecurityAnalysisService,
   updater: UpdateService,
   streamSvc: RealtimeStreamService,
+  screenerSvc: ScreenerAndDailyService,
 ): void {
   const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
   ipcMain.handle('app:version', () => updater.getState().currentVersion || app.getVersion());
@@ -506,6 +511,35 @@ function registerIpcHandlers(
   );
   ipcMain.handle('stream:unsubscribe', () => streamSvc.unsubscribe());
   ipcMain.handle('stream:status', () => streamSvc.getStatus());
+
+  // Intraday Order Flow, Stock Screener & Daily Data Center
+  ipcMain.handle(
+    'market:deals',
+    (_e, code: string, count = 60, forceRefresh = false) =>
+      screenerSvc.getStockDeals(code, count, Boolean(forceRefresh)),
+  );
+  ipcMain.handle('market:capitalFlow', (_e, code: string, forceRefresh = false) =>
+    screenerSvc.getStockCapitalFlow(code, Boolean(forceRefresh)),
+  );
+  ipcMain.handle(
+    'screener:query',
+    (_e, criteria: StockScreenerCriteria, forceRefresh = false) =>
+      screenerSvc.screenStocks(criteria ?? {}, Boolean(forceRefresh)),
+  );
+  ipcMain.handle(
+    'dailyData:query',
+    (
+      _e,
+      params: {
+        tab: DailyDataTab;
+        sortBy?: string;
+        sortOrder?: 'desc' | 'asc';
+        page?: number;
+        pageSize?: number;
+        forceRefresh?: boolean;
+      },
+    ) => screenerSvc.getDailyMarketData(params),
+  );
 }
 
 app.on('second-instance', () => {
@@ -528,6 +562,7 @@ app.whenReady().then(() => {
     onIntraday: (tick) => sendToRenderer('stream:intraday', tick),
     onStatus: (status) => sendToRenderer('stream:status', status),
   });
+  screenerDailyService = new ScreenerAndDailyService(http, logger);
 
   registerIpcHandlers(
     storageService,
@@ -537,6 +572,7 @@ app.whenReady().then(() => {
     securityAnalysisService,
     updateService,
     realtimeStreamService,
+    screenerDailyService,
   );
 
   powerMonitor.on('suspend', () => realtimeStreamService?.pause());

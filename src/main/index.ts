@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, shell, Tray } from 'electron';
 import {
   AdjustMode,
   AppSettings,
@@ -13,6 +13,7 @@ import { HttpClient } from './httpClient';
 import { IndexAnalysisService } from './indexAnalysisService';
 import { DiagnosticLogger } from './logger';
 import { MarketDataService } from './marketDataService';
+import { RealtimeStreamService } from './realtimeStreamService';
 import { SecurityAnalysisService } from './securityAnalysisService';
 import { StorageService } from './storageService';
 import { createAppTrayIcon } from './trayIcon';
@@ -30,6 +31,7 @@ let marketService: MarketDataService | null = null;
 let indexAnalysisService: IndexAnalysisService | null = null;
 let securityAnalysisService: SecurityAnalysisService | null = null;
 let updateService: UpdateService | null = null;
+let realtimeStreamService: RealtimeStreamService | null = null;
 let loadingHotPatch = false;
 
 process.on('uncaughtException', (err) => {
@@ -228,6 +230,10 @@ function createMainWindow(): void {
 
   mainWindow.on('maximize', () => sendToRenderer('window:maximizedChanged', true));
   mainWindow.on('unmaximize', () => sendToRenderer('window:maximizedChanged', false));
+  mainWindow.on('minimize', () => realtimeStreamService?.pause());
+  mainWindow.on('hide', () => realtimeStreamService?.pause());
+  mainWindow.on('show', () => realtimeStreamService?.resume());
+  mainWindow.on('restore', () => realtimeStreamService?.resume());
 
   mainWindow.on('close', (event) => {
     if (!isQuitting) {
@@ -270,6 +276,7 @@ function registerIpcHandlers(
   indexSvc: IndexAnalysisService,
   securitySvc: SecurityAnalysisService,
   updater: UpdateService,
+  streamSvc: RealtimeStreamService,
 ): void {
   const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
   ipcMain.handle('app:version', () => updater.getState().currentVersion || app.getVersion());
@@ -490,6 +497,15 @@ function registerIpcHandlers(
       }
     }),
   );
+
+  // Real-Time SSE Focus Streaming
+  ipcMain.handle(
+    'stream:subscribe',
+    (_e, params: { code: string; includeIntraday?: boolean; days?: 1 | 5 }) =>
+      streamSvc.subscribe(params),
+  );
+  ipcMain.handle('stream:unsubscribe', () => streamSvc.unsubscribe());
+  ipcMain.handle('stream:status', () => streamSvc.getStatus());
 }
 
 app.on('second-instance', () => {
@@ -507,6 +523,11 @@ app.whenReady().then(() => {
   updateService = new UpdateService(app.getPath('userData'), app.getVersion(), logger, (st) => {
     sendToRenderer('update:stateChanged', st);
   });
+  realtimeStreamService = new RealtimeStreamService(marketService, logger, {
+    onQuote: (tick) => sendToRenderer('stream:quote', tick),
+    onIntraday: (tick) => sendToRenderer('stream:intraday', tick),
+    onStatus: (status) => sendToRenderer('stream:status', status),
+  });
 
   registerIpcHandlers(
     storageService,
@@ -515,7 +536,11 @@ app.whenReady().then(() => {
     indexAnalysisService,
     securityAnalysisService,
     updateService,
+    realtimeStreamService,
   );
+
+  powerMonitor.on('suspend', () => realtimeStreamService?.pause());
+  powerMonitor.on('resume', () => realtimeStreamService?.resume());
 
   logger.info('app', `FinDock v${app.getVersion()} initialized (${process.platform})`);
   createMainWindow();
@@ -534,6 +559,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  realtimeStreamService?.dispose();
   void storageService?.flushPendingCache();
 });
 

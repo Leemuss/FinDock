@@ -13,6 +13,8 @@ import {
   Candle,
   ChartPeriodKey,
   IntradaySeries,
+  RealtimeIntradayTick,
+  RealtimeStreamStatus,
   StockQuote,
   SubIndicatorKey,
 } from '../../shared/types';
@@ -49,6 +51,9 @@ interface StockQuickLookModalProps {
   onToggleBoll: () => void;
   amountUnit: AmountUnit;
   resolvedTheme: 'light' | 'dark';
+  streamStatus?: RealtimeStreamStatus | null;
+  liveIntraday?: RealtimeIntradayTick | null;
+  onPeriodNotify?: (period: ChartPeriodKey) => void;
 }
 
 export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
@@ -69,6 +74,9 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
   onToggleBoll,
   amountUnit,
   resolvedTheme,
+  streamStatus,
+  liveIntraday,
+  onPeriodNotify,
 }) => {
   const [period, setPeriod] = useState<ChartPeriodKey>('day');
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -130,6 +138,25 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
     void loadChart(false);
   }, [loadChart]);
 
+  useEffect(() => {
+    onPeriodNotify?.(period);
+  }, [period, onPeriodNotify]);
+
+  useEffect(() => {
+    if (
+      liveIntraday &&
+      liveIntraday.code === code &&
+      ((period === 'intraday' && liveIntraday.days === 1) ||
+        (period === 'fiveDay' && liveIntraday.days === 5))
+    ) {
+      setIntraday(liveIntraday.series);
+    }
+  }, [liveIntraday, code, period]);
+
+  const isStreamingThis = Boolean(
+    streamStatus?.connected && streamStatus.activeCode === code,
+  );
+
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
@@ -154,6 +181,12 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
               {meta.label}
               {meta.isGlobal && meta.currency && meta.currency !== '点' ? ` · ${meta.currency}` : ''}
             </span>
+            {isStreamingThis && (
+              <span className="badge badge-live" title="已建立单焦点 SSE 实时增量推送连接">
+                <span className="live-pulse-dot" />
+                {streamStatus?.mode === 'fallback-poll' ? '实时刷新' : 'SSE 实时'}
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

@@ -198,6 +198,31 @@ export interface UpdateState {
   checkedAtUtc: string | null;
 }
 
+export type RealtimeStreamMode = 'sse' | 'fallback-poll' | 'paused' | 'idle';
+
+export interface RealtimeStreamStatus {
+  mode: RealtimeStreamMode;
+  activeCode: string | null;
+  includeIntraday: boolean;
+  days: 1 | 5;
+  connected: boolean;
+  lastTickAt: string | null;
+  tickCount: number;
+}
+
+export interface RealtimeQuoteTick {
+  code: string;
+  quote: StockQuote;
+  direction: 'up' | 'down' | 'flat';
+  mode: RealtimeStreamMode;
+}
+
+export interface RealtimeIntradayTick {
+  code: string;
+  days: 1 | 5;
+  series: IntradaySeries;
+}
+
 export interface Candle {
   time: string; // YYYY-MM-DD or YYYY-MM-DD HH:mm
   open: number;
@@ -538,6 +563,8 @@ export interface AppSettings {
   chartSubIndicator: SubIndicatorKey;
   chartShowBoll: boolean;
   refreshIntervalSeconds: number;
+  listRefreshSeconds: number;
+  realtimeStreamEnabled: boolean;
   h00922LastKnownDate: string | null;
   autoCheckUpdate: boolean;
   ignoredUpdateVersion: string | null;
@@ -671,4 +698,16 @@ export interface FinDockApi {
   applyUpdate: () => Promise<{ applied: boolean; message: string }>;
   rollbackHotUpdate: () => Promise<UpdateState>;
   onUpdateStateChanged: (callback: (state: UpdateState) => void) => () => void;
+
+  // Real-Time SSE Focus Streaming
+  subscribeRealtime: (params: {
+    code: string;
+    includeIntraday?: boolean;
+    days?: 1 | 5;
+  }) => Promise<RealtimeStreamStatus>;
+  unsubscribeRealtime: () => Promise<RealtimeStreamStatus>;
+  getRealtimeStatus: () => Promise<RealtimeStreamStatus>;
+  onRealtimeQuote: (callback: (tick: RealtimeQuoteTick) => void) => () => void;
+  onRealtimeIntraday: (callback: (tick: RealtimeIntradayTick) => void) => () => void;
+  onRealtimeStatus: (callback: (status: RealtimeStreamStatus) => void) => () => void;
 }

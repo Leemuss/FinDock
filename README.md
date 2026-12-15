@@ -51,6 +51,7 @@
 | 维度 | 传统行情软件 / 网页看盘 | **FinDock（财坞）** |
 | :--- | :--- | :--- |
 | **全球覆盖** | 多数桌面工具仅限单一市场 | **全球 37 大股指 + 全市场检索**：美股/美股粉单 OTC/港股/日韩台德英股/A股/基金/黄金外汇期货，行业板块支持点击钻取分页成分股与主力资金分类排序 |
+| **实时行情推送** | 全量秒级轮询易被风控限流、后台耗资源 | **L1 SSE 长连接 + L2/L3 分层防风控刷新**：当前查看个股/指数/悬浮窗直连 SSE 实时推送行情与分时增量（支持断线退避、自动降级与最小化/休眠挂起），列表页按 3~15 秒合并批量刷新，宏观大盘按 15~30 秒安全更新 |
 | **热更新体验** | 每次小改动都要重装安装包 | **双模式版本热更新**：轻量级 SHA-256 校验热补丁秒级免重装生效（加载失败自动回退），内核升级自动带进度条下载安装包 |
 | **桌面体验** | 界面臃肿、弹窗多、macOS 适配差 | **原生级跨平台设计语言**：macOS 毛玻璃交通灯侧栏 + Windows 融合无边框顶栏 + 独立明暗语义双主题 + 涨跌胶囊与日内区间条 |
 | **K 线看盘** | 指标杂乱或网页缩放卡顿 | **高分 Canvas 图表引擎**：分时/五日双轴、动态 MA5/10/20/60、防遮挡浮窗、全序列 VOL/MACD/KDJ/RSI/BOLL |
@@ -60,16 +61,16 @@
 
 ---
 
-## 📦 全平台下载（v1.2.3）
+## 📦 全平台下载（v1.3.0）
 
 > 官网直链与 GitHub Releases 同步发布，应用内已内置 **版本热更新**（启动自动检测，支持极速热补丁与完整安装包一键升级）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.2.3-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-1.2.3-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.2.3-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-1.2.3-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.2.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-Setup-1.2.3.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.2.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.2.3/FinDock-Portable-1.2.3.exe) | 免安装单文件，双击即用 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.3.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-1.3.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.3.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-1.3.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.3.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-Setup-1.3.0.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.3.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.3.0/FinDock-Portable-1.3.0.exe) | 免安装单文件，双击即用 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -101,7 +102,7 @@
 6. **个股分析** (`⌘/Ctrl+6`)：支持沪深京 A 股、美股（NASDAQ/NYSE/AMEX）、港股、场内 ETF/LOF（前复权已收盘日线）与场外公募基金（单位净值严格隔离不混用），支持 `60日 / 120日 / 图上选起点 / 起止日期` 局部通道与双侧结构阶段观察。
 7. **自选股** (`⌘/Ctrl+7`)：支持 A 股、美股、港股、英股、ETF、全球股指与场外基金混合搜索添加，自动标注市场与原币种（`$` / `HK$` / `£`），支持置顶排序、日内波动区间与多周期 K 线。
 8. **持有统计 & 独立基金详情页** (`⌘/Ctrl+8`)：份额、估算市值与当日盈亏汇总，支持四项独立隐私掩码与多币种原币标注；点击股票直达详情不误写自选，点击场外基金打开独立详情页，严格区分「盘中估算」与「官方确认净值」。
-9. **应用设置、版本热更新与数据备份** (`⌘/Ctrl+9`)：浅色/深色/跟随系统主题、三档字体密度、金额单位、双模式版本热更新（极速热补丁免重装生效 + 回退保护 + 完整安装包下载）、脱敏诊断日志、SHA-256 校验备份导出导入及本地历史数据目录只读导入。
+9. **应用设置、实时推送与数据备份** (`⌘/Ctrl+9`)：浅色/深色/跟随系统主题、三档字体密度、金额单位、**L1 单焦点 SSE 实时直连开关与 L2 列表刷新频率（3秒 / 5秒 / 10秒 / 15秒）**、双模式版本热更新（极速热补丁免重装生效 + 回退保护 + 完整安装包下载）、脱敏诊断日志、SHA-256 校验备份导出导入及本地历史数据目录只读导入。
 
 ---
 

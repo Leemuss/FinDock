@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowLeft,
@@ -20,6 +20,7 @@ import {
   SectorStockItem,
   SectorStockSort,
 } from '../../shared/types';
+import { getAshareTradingSession } from '../../shared/domain/marketBreadth';
 import {
   changeClass,
   formatAmount,
@@ -34,6 +35,7 @@ interface SectorDetailViewProps {
   sector: SectorPerformance;
   watchlist: string[];
   amountUnit: AmountUnit;
+  listRefreshSeconds?: number;
   onBack: () => void;
   onInspectStock: (code: string, siblingCodes?: string[], contextLabel?: string) => void;
   onAddWatchlist: (code: string, name?: string) => Promise<void>;
@@ -70,6 +72,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
   sector,
   watchlist,
   amountUnit,
+  listRefreshSeconds = 5,
   onBack,
   onInspectStock,
   onAddWatchlist,
@@ -81,6 +84,7 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const [result, setResult] = useState<DatasetResult<SectorConstituentsPage> | null>(null);
   const [loading, setLoading] = useState(false);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -91,8 +95,10 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
   }, [keyword]);
 
   const loadPage = useCallback(
-    async (force = false) => {
-      setLoading(true);
+    async (force = false, silent = false) => {
+      if (silent && inFlightRef.current) return;
+      inFlightRef.current = true;
+      if (!silent) setLoading(true);
       try {
         const res = await window.finDockApi.getSectorConstituents({
           sectorCode: sector.code,
@@ -108,7 +114,8 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
           setPage(res.data.page);
         }
       } finally {
-        setLoading(false);
+        inFlightRef.current = false;
+        if (!silent) setLoading(false);
       }
     },
     [sector.code, sector.name, sort, page, pageSize, debouncedKeyword],
@@ -117,6 +124,16 @@ export const SectorDetailView: React.FC<SectorDetailViewProps> = ({
   useEffect(() => {
     void loadPage(false);
   }, [loadPage]);
+
+  // Visibility-aware gentle L2 refresh during A-share live trading hours
+  useEffect(() => {
+    const intervalMs = Math.max(15, listRefreshSeconds * 3) * 1000;
+    const timer = window.setInterval(() => {
+      if (document.hidden || !getAshareTradingSession().isLive) return;
+      void loadPage(true, true);
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [listRefreshSeconds, loadPage]);
 
   const data = result?.data;
   const items: SectorStockItem[] = data?.items ?? [];

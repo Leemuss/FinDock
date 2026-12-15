@@ -8,6 +8,8 @@ import {
   GlobalRegion,
   IntradaySeries,
   MarketIndex,
+  RealtimeIntradayTick,
+  RealtimeStreamStatus,
   SubIndicatorKey,
 } from '../../shared/types';
 import { ALL_WORLD_INDEX_CATALOG, MAJOR_INDEX_SECIDS } from '../../shared/domain/assetIdentifier';
@@ -32,6 +34,9 @@ interface IndexQuotesViewProps {
   onToggleBoll: () => void;
   amountUnit: AmountUnit;
   resolvedTheme: 'light' | 'dark';
+  streamStatus?: RealtimeStreamStatus | null;
+  liveIntraday?: RealtimeIntradayTick | null;
+  onPeriodNotify?: (period: ChartPeriodKey) => void;
 }
 
 type IndexRegionTab = GlobalRegion | 'all';
@@ -55,6 +60,9 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
   onToggleBoll,
   amountUnit,
   resolvedTheme,
+  streamStatus,
+  liveIntraday,
+  onPeriodNotify,
 }) => {
   const [regionTab, setRegionTab] = useState<IndexRegionTab>('cn');
   const [period, setPeriod] = useState<ChartPeriodKey>('day');
@@ -136,6 +144,27 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
   useEffect(() => {
     void loadChart(false);
   }, [loadChart]);
+
+  useEffect(() => {
+    onPeriodNotify?.(period);
+  }, [period, onPeriodNotify]);
+
+  const activeIndexCode = `index:${selected.secId}`;
+
+  useEffect(() => {
+    if (
+      liveIntraday &&
+      liveIntraday.code === activeIndexCode &&
+      ((period === 'intraday' && liveIntraday.days === 1) ||
+        (period === 'fiveDay' && liveIntraday.days === 5))
+    ) {
+      setIntraday(liveIntraday.series);
+    }
+  }, [liveIntraday, activeIndexCode, period]);
+
+  const isStreamingThis = Boolean(
+    streamStatus?.connected && streamStatus.activeCode === activeIndexCode,
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -221,6 +250,12 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
               <span style={{ fontSize: 18, fontWeight: 700 }}>{selected.name}</span>
               <span className="badge badge-muted mono">{selected.secId}</span>
               <span className="badge badge-accent">{selectedMeta.country}</span>
+              {isStreamingThis && (
+                <span className="badge badge-live" title="该指数已接入 SSE 实时推送">
+                  <span className="live-pulse-dot" />
+                  {streamStatus?.mode === 'fallback-poll' ? '实时刷新' : 'SSE 实时'}
+                </span>
+              )}
             </div>
             <div className="quote-hero" style={{ marginTop: 8, alignItems: 'center' }}>
               <span className="quote-price-lg tabular">{formatPrice(selected.price)}</span>

@@ -15,6 +15,7 @@ import {
   AppSettings,
   DiagnosticLogEntry,
   FontDensity,
+  RealtimeStreamStatus,
   ThemeMode,
   UpdateState,
 } from '../../shared/types';
@@ -24,6 +25,7 @@ interface SettingsViewProps {
   settings: AppSettings;
   appVersion: string;
   updateState: UpdateState | null;
+  streamStatus: RealtimeStreamStatus | null;
   onCheckUpdate: () => Promise<void>;
   onOpenUpdateModal: () => void;
   onRollbackHotUpdate: () => Promise<void>;
@@ -36,6 +38,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   appVersion,
   updateState,
+  streamStatus,
   onCheckUpdate,
   onOpenUpdateModal,
   onRollbackHotUpdate,
@@ -184,6 +187,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => void onUpdateSettings({ amountUnit: item.k })}
                 >
                   {item.l}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Real-Time Streaming & Tiered Refresh */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          实时行情推送与分层防风控刷新
+        </div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div>
+              <div className="settings-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>焦点标的 SSE 实时推送</span>
+                {settings.realtimeStreamEnabled ? (
+                  <span className={`badge ${streamStatus?.connected ? 'badge-live' : 'badge-accent'}`}>
+                    {streamStatus?.connected
+                      ? streamStatus.mode === 'fallback-poll'
+                        ? '已开启 · 自动降级刷新'
+                        : '已开启 · SSE 推送中'
+                      : '已开启 · 看盘时自动连接'}
+                  </span>
+                ) : (
+                  <span className="badge badge-muted">已关闭</span>
+                )}
+              </div>
+              <div className="settings-desc">
+                仅对当前打开的 1 只股票 / 指数 / Quick Look 悬浮窗建立单条长连接推送盘口与分时，窗口最小化或托盘隐藏时自动休眠
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`mac-switch ${settings.realtimeStreamEnabled ? 'on' : ''}`}
+              onClick={() =>
+                void onUpdateSettings({ realtimeStreamEnabled: !settings.realtimeStreamEnabled })
+              }
+              aria-label="焦点标的 SSE 实时推送"
+            />
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">可视列表批量刷新间隔（L2）</div>
+              <div className="settings-desc">
+                仅在交易时段刷新当前可见的自选、持仓与成分股列表（单次合并请求）；全市场宏观概览固定 15 秒低频保护防限流
+              </div>
+            </div>
+            <div className="segmented">
+              {[3, 5, 10, 15].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  className={`segmented-btn ${(settings.listRefreshSeconds || 5) === sec ? 'active' : ''}`}
+                  onClick={() => void onUpdateSettings({ listRefreshSeconds: sec })}
+                >
+                  {sec}秒{sec === 5 ? ' (推荐)' : ''}
                 </button>
               ))}
             </div>

@@ -6,6 +6,9 @@ import {
   FinDockApi,
   HoldingRecord,
   IndexVerification,
+  RealtimeIntradayTick,
+  RealtimeQuoteTick,
+  RealtimeStreamStatus,
   SectorStockSort,
   SecurityAnalysisAsset,
   UpdateState,
@@ -96,6 +99,28 @@ const api: FinDockApi = {
     const listener = (_event: Electron.IpcRendererEvent, state: UpdateState) => callback(state);
     ipcRenderer.on('update:stateChanged', listener);
     return () => ipcRenderer.removeListener('update:stateChanged', listener);
+  },
+
+  subscribeRealtime: (params: { code: string; includeIntraday?: boolean; days?: 1 | 5 }) =>
+    ipcRenderer.invoke('stream:subscribe', params),
+  unsubscribeRealtime: () => ipcRenderer.invoke('stream:unsubscribe'),
+  getRealtimeStatus: () => ipcRenderer.invoke('stream:status'),
+  onRealtimeQuote: (callback: (tick: RealtimeQuoteTick) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, tick: RealtimeQuoteTick) => callback(tick);
+    ipcRenderer.on('stream:quote', listener);
+    return () => ipcRenderer.removeListener('stream:quote', listener);
+  },
+  onRealtimeIntraday: (callback: (tick: RealtimeIntradayTick) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, tick: RealtimeIntradayTick) =>
+      callback(tick);
+    ipcRenderer.on('stream:intraday', listener);
+    return () => ipcRenderer.removeListener('stream:intraday', listener);
+  },
+  onRealtimeStatus: (callback: (status: RealtimeStreamStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: RealtimeStreamStatus) =>
+      callback(status);
+    ipcRenderer.on('stream:status', listener);
+    return () => ipcRenderer.removeListener('stream:status', listener);
   },
 };
 

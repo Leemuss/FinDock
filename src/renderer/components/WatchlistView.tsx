@@ -15,6 +15,8 @@ import {
   Candle,
   ChartPeriodKey,
   IntradaySeries,
+  RealtimeIntradayTick,
+  RealtimeStreamStatus,
   StockQuote,
   StockSuggestion,
   SubIndicatorKey,
@@ -54,6 +56,9 @@ interface WatchlistViewProps {
   amountUnit: AmountUnit;
   resolvedTheme: 'light' | 'dark';
   onToast: (type: 'success' | 'danger' | 'info', text: string) => void;
+  streamStatus?: RealtimeStreamStatus | null;
+  liveIntraday?: RealtimeIntradayTick | null;
+  onPeriodNotify?: (period: ChartPeriodKey) => void;
 }
 
 export const WatchlistView: React.FC<WatchlistViewProps> = ({
@@ -73,6 +78,9 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   amountUnit,
   resolvedTheme,
   onToast,
+  streamStatus,
+  liveIntraday,
+  onPeriodNotify,
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [suggestions, setSuggestions] = useState<StockSuggestion[]>([]);
@@ -140,6 +148,26 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   useEffect(() => {
     void loadChart(false);
   }, [loadChart]);
+
+  useEffect(() => {
+    onPeriodNotify?.(period);
+  }, [period, onPeriodNotify]);
+
+  useEffect(() => {
+    if (
+      activeCode &&
+      liveIntraday &&
+      liveIntraday.code === activeCode &&
+      ((period === 'intraday' && liveIntraday.days === 1) ||
+        (period === 'fiveDay' && liveIntraday.days === 5))
+    ) {
+      setIntraday(liveIntraday.series);
+    }
+  }, [liveIntraday, activeCode, period]);
+
+  const isStreamingActive = Boolean(
+    activeCode && streamStatus?.connected && streamStatus.activeCode === activeCode,
+  );
 
   const handleAddAsset = async (identifier: string, label?: string) => {
     setDropdownOpen(false);
@@ -383,6 +411,12 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                         {activeMeta.isGlobal && activeMeta.currency && activeMeta.currency !== '点'
                           ? ` · ${activeMeta.currency}`
                           : ''}
+                      </span>
+                    )}
+                    {isStreamingActive && (
+                      <span className="badge badge-live" title="当前标的已接入 SSE 实时推送">
+                        <span className="live-pulse-dot" />
+                        {streamStatus?.mode === 'fallback-poll' ? '实时刷新' : 'SSE 实时'}
                       </span>
                     )}
                     {activeQuote?.valueKind === 'fund-estimate' && (

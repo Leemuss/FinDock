@@ -23,6 +23,7 @@ import {
 import {
   AppPage,
   AppSettings,
+  ChartPeriodKey,
   DatasetResult,
   GlobalMarketBundle,
   HoldingRecord,
@@ -30,6 +31,8 @@ import {
   MarketNewsItem,
   OverviewBundle,
   PrivacySettings,
+  RealtimeIntradayTick,
+  RealtimeStreamStatus,
   SectorPerformance,
   StockQuote,
   ThemeMode,
@@ -67,6 +70,8 @@ const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   chartSubIndicator: 'vol',
   chartShowBoll: false,
   refreshIntervalSeconds: 15,
+  listRefreshSeconds: 5,
+  realtimeStreamEnabled: true,
   h00922LastKnownDate: null,
   autoCheckUpdate: true,
   ignoredUpdateVersion: null,
@@ -160,7 +165,7 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.2.3');
+  const [appVersion, setAppVersion] = useState('1.3.0');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -169,6 +174,11 @@ export const App: React.FC = () => {
     siblingCodes?: string[];
     contextLabel?: string;
   } | null>(null);
+  const [streamStatus, setStreamStatus] = useState<RealtimeStreamStatus | null>(null);
+  const [streamIntraday, setStreamIntraday] = useState<RealtimeIntradayTick | null>(null);
+  const [quickLookPeriod, setQuickLookPeriod] = useState<ChartPeriodKey>('day');
+  const [watchlistPeriod, setWatchlistPeriod] = useState<ChartPeriodKey>('day');
+  const [indexPeriod, setIndexPeriod] = useState<ChartPeriodKey>('day');
 
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
@@ -293,13 +303,14 @@ export const App: React.FC = () => {
   // Window-first boot: load local settings/user lists immediately, then kick off async network fetches
   useEffect(() => {
     void (async () => {
-      const [loadedSettings, wl, pf, ver, maximized, initUpdate] = await Promise.all([
+      const [loadedSettings, wl, pf, ver, maximized, initUpdate, initStream] = await Promise.all([
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.2.3'),
+        window.finDockApi.getAppVersion().catch(() => '1.3.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
+        window.finDockApi.getRealtimeStatus().catch(() => null),
       ]);
       setSettings(loadedSettings);
       setWatchlist(wl);
@@ -307,6 +318,7 @@ export const App: React.FC = () => {
       setAppVersion(ver);
       setIsMaximized(maximized);
       if (initUpdate) setUpdateState(initUpdate);
+      if (initStream) setStreamStatus(initStream);
       if (wl.length > 0) setSelectedWatchlistCode((prev) => prev ?? wl[0]);
 
       // Background asynchronous market fetch (non-blocking)
@@ -326,14 +338,122 @@ export const App: React.FC = () => {
       setUpdateState(st);
       if (st.currentVersion) setAppVersion(st.currentVersion);
     });
+    const offStreamStatus = window.finDockApi.onRealtimeStatus((st) => {
+      setStreamStatus(st);
+    });
+    const offStreamQuote = window.finDockApi.onRealtimeQuote((tick) => {
+      setQuotes((prev) => ({ ...prev, [tick.code]: tick.quote }));
+      if (tick.quote.observedAt) setLastUpdatedIso(tick.quote.observedAt);
+      if (tick.code.startsWith('index:')) {
+        const targetSecId = tick.code.slice(6);
+        const patchIndexList = (list: MarketIndex[]): MarketIndex[] => {
+          let changed = false;
+          const next = list.map((item) => {
+            if (item.secId !== targetSecId) return item;
+            changed = true;
+            return {
+              ...item,
+              price: tick.quote.price,
+              change: tick.quote.change,
+              changePercent: tick.quote.changePercent,
+              open: tick.quote.open || item.open,
+              high: tick.quote.high || item.high,
+              low: tick.quote.low || item.low,
+              previousClose: tick.quote.previousClose || item.previousClose,
+              volume: tick.quote.volume || item.volume,
+              amount: tick.quote.amount || item.amount,
+            };
+          });
+          return changed ? next : list;
+        };
+        setOverview((prev) => {
+          if (!prev) return prev;
+          const nextDomestic = patchIndexList(prev.indices.data);
+          const nextGlobal = prev.globalIndices
+            ? patchIndexList(prev.globalIndices.data)
+            : undefined;
+          if (
+            nextDomestic === prev.indices.data &&
+            (!prev.globalIndices || nextGlobal === prev.globalIndices.data)
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            indices: { ...prev.indices, data: nextDomestic },
+            globalIndices:
+              prev.globalIndices && nextGlobal
+                ? { ...prev.globalIndices, data: nextGlobal }
+                : prev.globalIndices,
+          };
+        });
+        setGlobalBundle((prev) => {
+          if (!prev) return prev;
+          const nextGlobal = patchIndexList(prev.indices.data);
+          if (nextGlobal === prev.indices.data) return prev;
+          return {
+            ...prev,
+            indices: { ...prev.indices, data: nextGlobal },
+          };
+        });
+      }
+    });
+    const offStreamIntraday = window.finDockApi.onRealtimeIntraday((tick) => {
+      setStreamIntraday(tick);
+    });
     const sessionTimer = window.setInterval(() => setSessionTick((t) => t + 1), 60_000);
     return () => {
       offMax();
       offUpdate();
+      offStreamStatus();
+      offStreamQuote();
+      offStreamIntraday();
       window.clearInterval(sessionTimer);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
   }, [refreshOverview]);
+
+  // L1 Single-Focus SSE Subscription (priority: StockQuickLookModal > Watchlist > IndexQuotes)
+  const activeWlCode = selectedWatchlistCode ?? watchlist[0] ?? null;
+  useEffect(() => {
+    if (!settings.realtimeStreamEnabled) {
+      void window.finDockApi.unsubscribeRealtime();
+      return;
+    }
+
+    let focusCode: string | null = null;
+    let focusPeriod: ChartPeriodKey = 'day';
+
+    if (quickLook && !isMutualFundId(quickLook.code)) {
+      focusCode = quickLook.code;
+      focusPeriod = quickLookPeriod;
+    } else if (page === 'watchlist' && activeWlCode && !isMutualFundId(activeWlCode)) {
+      focusCode = activeWlCode;
+      focusPeriod = watchlistPeriod;
+    } else if (page === 'indices' && selectedIndexSecId) {
+      focusCode = `index:${selectedIndexSecId}`;
+      focusPeriod = indexPeriod;
+    }
+
+    if (focusCode) {
+      void window.finDockApi.subscribeRealtime({
+        code: focusCode,
+        includeIntraday: focusPeriod === 'intraday' || focusPeriod === 'fiveDay',
+        days: focusPeriod === 'fiveDay' ? 5 : 1,
+      });
+    } else {
+      void window.finDockApi.unsubscribeRealtime();
+    }
+  }, [
+    settings.realtimeStreamEnabled,
+    quickLook,
+    quickLookPeriod,
+    page,
+    activeWlCode,
+    watchlistPeriod,
+    selectedIndexSecId,
+    indexPeriod,
+  ]);
 
   // Lazy load news & global market when entering those pages
   useEffect(() => {
@@ -345,23 +465,34 @@ export const App: React.FC = () => {
     }
   }, [page, newsResult, globalBundle, refreshNews, refreshGlobalMarket]);
 
-  // Live auto-refresh loop (A-share hours for domestic pages; continuous for Global Market)
+  // L2 Visible List Auto-Refresh (batched quote request, visibility-aware)
   useEffect(() => {
-    const intervalMs = Math.max(10, settings.refreshIntervalSeconds || 15) * 1000;
+    const intervalMs = Math.max(3, settings.listRefreshSeconds || 5) * 1000;
     const timer = window.setInterval(() => {
+      if (document.hidden || !getAshareTradingSession().isLive) return;
+      if (page === 'watchlist' || page === 'holdings') {
+        void refreshQuotes(undefined, false);
+      }
+    }, intervalMs);
+    return () => window.clearInterval(timer);
+  }, [page, settings.listRefreshSeconds, refreshQuotes]);
+
+  // L3 Macro Overview Auto-Refresh (visibility-aware, safe anti-rate-limit cadence)
+  useEffect(() => {
+    const intervalMs = Math.max(15, settings.refreshIntervalSeconds || 15) * 1000;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
       if (page === 'global') {
         void refreshGlobalMarket(false);
         return;
       }
       if (!getAshareTradingSession().isLive) return;
-      if (page === 'overview' || page === 'indices') {
+      if ((page === 'overview' && !activeSector) || page === 'indices') {
         void refreshOverview(false);
-      } else if (page === 'watchlist' || page === 'holdings') {
-        void refreshQuotes(undefined, false);
       }
     }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [page, settings.refreshIntervalSeconds, refreshOverview, refreshGlobalMarket, refreshQuotes]);
+  }, [page, activeSector, settings.refreshIntervalSeconds, refreshOverview, refreshGlobalMarket]);
 
   // Independent Apple HIG Light/Dark & Font Density application
   useEffect(() => {
@@ -604,12 +735,37 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-status-pill">
-            <span className={`status-dot ${tradingSession.isLive ? 'live' : 'idle'}`} />
-            <span style={{ fontWeight: 550 }}>{tradingSession.label}</span>
-            <span className="text-muted tabular" style={{ marginLeft: 'auto', fontSize: 10.5 }}>
-              {lastUpdatedIso ? formatClockTime(lastUpdatedIso) : '--'}
-            </span>
+          <div
+            className="sidebar-status-pill"
+            title={
+              streamStatus?.connected && streamStatus.activeCode
+                ? `${streamStatus.mode === 'sse' ? '单标的 SSE 实时直连推送中' : '自动降级单标的快速刷新中'}（已接收 ${streamStatus.tickCount} 次推送）`
+                : '当前市场交易时段状态'
+            }
+          >
+            {streamStatus?.connected && streamStatus.activeCode ? (
+              <>
+                <span className="live-pulse-dot" />
+                <span style={{ fontWeight: 600 }}>
+                  {streamStatus.mode === 'sse' ? 'SSE 实时推送' : '快速轮询中'}
+                </span>
+                <span className="text-muted tabular" style={{ marginLeft: 'auto', fontSize: 10.5 }}>
+                  {streamStatus.lastTickAt
+                    ? formatClockTime(streamStatus.lastTickAt)
+                    : lastUpdatedIso
+                      ? formatClockTime(lastUpdatedIso)
+                      : '--'}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className={`status-dot ${tradingSession.isLive ? 'live' : 'idle'}`} />
+                <span style={{ fontWeight: 550 }}>{tradingSession.label}</span>
+                <span className="text-muted tabular" style={{ marginLeft: 'auto', fontSize: 10.5 }}>
+                  {lastUpdatedIso ? formatClockTime(lastUpdatedIso) : '--'}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="sidebar-quick-bar">
@@ -747,6 +903,7 @@ export const App: React.FC = () => {
                   sector={activeSector}
                   watchlist={watchlist}
                   amountUnit={settings.amountUnit}
+                  listRefreshSeconds={settings.listRefreshSeconds}
                   onBack={handleCloseSector}
                   onInspectStock={handleOpenQuickLook}
                   onAddWatchlist={handleAddWatchlistFromGlobal}
@@ -788,6 +945,9 @@ export const App: React.FC = () => {
               onToggleBoll={() => void updateSettings({ chartShowBoll: !settings.chartShowBoll })}
               amountUnit={settings.amountUnit}
               resolvedTheme={resolvedTheme}
+              streamStatus={streamStatus}
+              liveIntraday={streamIntraday}
+              onPeriodNotify={setIndexPeriod}
             />
           )}
 
@@ -828,6 +988,9 @@ export const App: React.FC = () => {
               amountUnit={settings.amountUnit}
               resolvedTheme={resolvedTheme}
               onToast={showToast}
+              streamStatus={streamStatus}
+              liveIntraday={streamIntraday}
+              onPeriodNotify={setWatchlistPeriod}
             />
           )}
 
@@ -869,6 +1032,7 @@ export const App: React.FC = () => {
               settings={settings}
               appVersion={appVersion}
               updateState={updateState}
+              streamStatus={streamStatus}
               onCheckUpdate={handleCheckUpdateManual}
               onOpenUpdateModal={() => setUpdateModalOpen(true)}
               onRollbackHotUpdate={handleRollbackHotUpdate}
@@ -902,6 +1066,9 @@ export const App: React.FC = () => {
           onToggleBoll={() => void updateSettings({ chartShowBoll: !settings.chartShowBoll })}
           amountUnit={settings.amountUnit}
           resolvedTheme={resolvedTheme}
+          streamStatus={streamStatus}
+          liveIntraday={streamIntraday}
+          onPeriodNotify={setQuickLookPeriod}
         />
       )}
 

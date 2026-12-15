@@ -43,6 +43,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   chartSubIndicator: 'vol',
   chartShowBoll: false,
   refreshIntervalSeconds: 15,
+  listRefreshSeconds: 5,
+  realtimeStreamEnabled: true,
   h00922LastKnownDate: null,
   autoCheckUpdate: true,
   ignoredUpdateVersion: null,

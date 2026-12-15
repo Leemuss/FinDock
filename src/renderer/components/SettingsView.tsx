@@ -4,7 +4,9 @@ import {
   FolderInput,
   FolderOpen,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -14,12 +16,17 @@ import {
   DiagnosticLogEntry,
   FontDensity,
   ThemeMode,
+  UpdateState,
 } from '../../shared/types';
 import { formatTimeShort } from '../utils/format';
 
 interface SettingsViewProps {
   settings: AppSettings;
   appVersion: string;
+  updateState: UpdateState | null;
+  onCheckUpdate: () => Promise<void>;
+  onOpenUpdateModal: () => void;
+  onRollbackHotUpdate: () => Promise<void>;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onDataImported: () => Promise<void>;
   onToast: (type: 'success' | 'danger' | 'info', text: string) => void;
@@ -28,6 +35,10 @@ interface SettingsViewProps {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   appVersion,
+  updateState,
+  onCheckUpdate,
+  onOpenUpdateModal,
+  onRollbackHotUpdate,
   onUpdateSettings,
   onDataImported,
   onToast,
@@ -269,6 +280,94 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 清理缓存
               </button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Software Updates & Hot Patch */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          版本与热更新（极速热补丁 + 完整安装包）
+        </div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div>
+              <div className="settings-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>当前版本 v{updateState?.currentVersion || appVersion}</span>
+                {updateState?.hotVersion && (
+                  <span className="badge badge-accent">
+                    热补丁 v{updateState.hotVersion}（内核 v{updateState.coreVersion}）
+                  </span>
+                )}
+                {updateState?.status === 'available' && updateState.latestVersion && (
+                  <span className="badge badge-rise">可更新至 v{updateState.latestVersion}</span>
+                )}
+                {updateState?.status === 'ready' && (
+                  <span className="badge badge-fall">更新已就绪</span>
+                )}
+                {updateState?.status === 'up-to-date' && (
+                  <span className="badge badge-muted">已是最新</span>
+                )}
+              </div>
+              <div className="settings-desc">
+                支持轻量级 SHA-256 校验热补丁秒级免重装生效，内核升级时自动切换下载完整安装包
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {updateState?.hotVersion && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void onRollbackHotUpdate()}
+                >
+                  <RotateCcw size={12.5} />
+                  回退内置版
+                </button>
+              )}
+              {updateState &&
+              ['available', 'downloading', 'ready'].includes(updateState.status) ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={onOpenUpdateModal}
+                >
+                  <Sparkles size={12.5} />
+                  {updateState.status === 'ready'
+                    ? '立即应用更新'
+                    : updateState.status === 'downloading'
+                      ? `下载中 ${updateState.downloadProgress}%`
+                      : '查看更新详情'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={updateState?.status === 'checking'}
+                  onClick={() => void onCheckUpdate()}
+                >
+                  <RefreshCw
+                    size={12.5}
+                    className={updateState?.status === 'checking' ? 'spin' : ''}
+                  />
+                  {updateState?.status === 'checking' ? '检查中...' : '检查更新'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div>
+              <div className="settings-label">启动时自动检查新版本</div>
+              <div className="settings-desc">
+                窗口首帧加载完成后于后台静默检测 GitHub Releases，不阻塞启动速度
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`mac-switch ${settings.autoCheckUpdate ? 'on' : ''}`}
+              onClick={() => void onUpdateSettings({ autoCheckUpdate: !settings.autoCheckUpdate })}
+              aria-label="启动时自动检查新版本"
+            />
           </div>
         </div>
       </section>

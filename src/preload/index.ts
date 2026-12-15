@@ -6,7 +6,9 @@ import {
   FinDockApi,
   HoldingRecord,
   IndexVerification,
+  SectorStockSort,
   SecurityAnalysisAsset,
+  UpdateState,
 } from '../shared/types';
 
 const api: FinDockApi = {
@@ -40,6 +42,15 @@ const api: FinDockApi = {
   saveHoldings: (holdings: HoldingRecord[]) => ipcRenderer.invoke('holdings:save', holdings),
 
   getOverview: (forceRefresh = false) => ipcRenderer.invoke('market:overview', forceRefresh),
+  getSectorConstituents: (params: {
+    sectorCode: string;
+    sectorName: string;
+    sort: SectorStockSort;
+    page: number;
+    pageSize?: number;
+    keyword?: string;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('market:sectorConstituents', params),
   getGlobalMarket: (forceRefresh = false) =>
     ipcRenderer.invoke('market:globalBundle', forceRefresh),
   getGlobalIndices: (forceRefresh = false) =>
@@ -75,6 +86,17 @@ const api: FinDockApi = {
   searchSecurityAnalysis: (query: string) => ipcRenderer.invoke('securityAnalysis:search', query),
   getSecurityHistory: (asset: SecurityAnalysisAsset, forceRefresh = false) =>
     ipcRenderer.invoke('securityAnalysis:history', asset, forceRefresh),
+
+  getUpdateState: () => ipcRenderer.invoke('update:state'),
+  checkForUpdates: (manual = true) => ipcRenderer.invoke('update:check', manual),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  applyUpdate: () => ipcRenderer.invoke('update:apply'),
+  rollbackHotUpdate: () => ipcRenderer.invoke('update:rollback'),
+  onUpdateStateChanged: (callback: (state: UpdateState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: UpdateState) => callback(state);
+    ipcRenderer.on('update:stateChanged', listener);
+    return () => ipcRenderer.removeListener('update:stateChanged', listener);
+  },
 };
 
 contextBridge.exposeInMainWorld('finDockApi', api);

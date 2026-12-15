@@ -44,6 +44,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   chartShowBoll: false,
   refreshIntervalSeconds: 15,
   h00922LastKnownDate: null,
+  autoCheckUpdate: true,
+  ignoredUpdateVersion: null,
 };
 
 export interface MarketCacheSnapshot {

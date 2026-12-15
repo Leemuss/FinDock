@@ -6,6 +6,7 @@ import {
   ChartPeriodKey,
   HoldingRecord,
   IndexVerification,
+  SectorStockSort,
   SecurityAnalysisAsset,
 } from '../shared/types';
 import { HttpClient } from './httpClient';
@@ -15,6 +16,7 @@ import { MarketDataService } from './marketDataService';
 import { SecurityAnalysisService } from './securityAnalysisService';
 import { StorageService } from './storageService';
 import { createAppTrayIcon } from './trayIcon';
+import { UpdateService } from './updateService';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -27,6 +29,8 @@ let logger: DiagnosticLogger | null = null;
 let marketService: MarketDataService | null = null;
 let indexAnalysisService: IndexAnalysisService | null = null;
 let securityAnalysisService: SecurityAnalysisService | null = null;
+let updateService: UpdateService | null = null;
+let loadingHotPatch = false;
 
 process.on('uncaughtException', (err) => {
   console.error('[FinDock] Uncaught exception:', err);
@@ -232,12 +236,27 @@ function createMainWindow(): void {
     }
   });
 
+  const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {
     void mainWindow.loadURL(devServerUrl);
   } else {
-    void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+    const entry = updateService?.getActiveRendererEntry(builtInRendererHtml);
+    loadingHotPatch = Boolean(entry?.isHotPatch);
+    void mainWindow.loadFile(entry?.filePath ?? builtInRendererHtml);
   }
+
+  mainWindow.webContents.on('did-fail-load', () => {
+    if (loadingHotPatch && mainWindow && !mainWindow.isDestroyed()) {
+      loadingHotPatch = false;
+      logger?.warn('update', 'Hot-update renderer failed to load; rolling back to built-in bundle');
+      void updateService?.rollbackHotUpdate(async () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          await mainWindow.loadFile(builtInRendererHtml);
+        }
+      });
+    }
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -250,8 +269,10 @@ function registerIpcHandlers(
   market: MarketDataService,
   indexSvc: IndexAnalysisService,
   securitySvc: SecurityAnalysisService,
+  updater: UpdateService,
 ): void {
-  ipcMain.handle('app:version', () => app.getVersion());
+  const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
+  ipcMain.handle('app:version', () => updater.getState().currentVersion || app.getVersion());
   ipcMain.handle('window:minimize', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.minimize();
@@ -354,6 +375,21 @@ function registerIpcHandlers(
     ]);
     return { indices, globalIndices, breadth, sectors };
   });
+  ipcMain.handle(
+    'market:sectorConstituents',
+    (
+      _e,
+      params: {
+        sectorCode: string;
+        sectorName: string;
+        sort: SectorStockSort;
+        page: number;
+        pageSize?: number;
+        keyword?: string;
+        forceRefresh?: boolean;
+      },
+    ) => market.getSectorConstituents(params),
+  );
   ipcMain.handle('market:globalIndices', (_e, forceRefresh = false) =>
     market.getGlobalIndices(Boolean(forceRefresh)),
   );
@@ -419,6 +455,41 @@ function registerIpcHandlers(
     (_e, asset: SecurityAnalysisAsset, forceRefresh = false) =>
       securitySvc.getHistory(asset, Boolean(forceRefresh)),
   );
+
+  // Dual-Mode Hot & Installer Update
+  ipcMain.handle('update:state', () => updater.getState());
+  ipcMain.handle('update:check', (_e, manual = true) => updater.checkForUpdates(Boolean(manual)));
+  ipcMain.handle('update:download', () => updater.downloadUpdate());
+  ipcMain.handle('update:apply', async () => {
+    const st = updater.getState();
+    if (st.mode === 'hot') {
+      return updater.applyHotUpdate(async (entryPath) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          loadingHotPatch = true;
+          await mainWindow.loadFile(entryPath);
+        }
+      });
+    }
+    if (st.mode === 'installer' && st.downloadedFilePath) {
+      const openErr = await shell.openPath(st.downloadedFilePath);
+      if (openErr) {
+        return { applied: false, message: `无法启动安装包：${openErr}` };
+      }
+      if (process.platform === 'win32' && /Setup/i.test(st.downloadedFilePath)) {
+        setTimeout(() => void quitApplication(), 350);
+      }
+      return { applied: true, message: '已启动新版本安装程序' };
+    }
+    return { applied: false, message: '当前没有已下载完成的更新。' };
+  });
+  ipcMain.handle('update:rollback', () =>
+    updater.rollbackHotUpdate(async () => {
+      loadingHotPatch = false;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        await mainWindow.loadFile(builtInRendererHtml);
+      }
+    }),
+  );
 }
 
 app.on('second-instance', () => {
@@ -433,6 +504,9 @@ app.whenReady().then(() => {
   marketService = new MarketDataService(http, storageService, logger);
   indexAnalysisService = new IndexAnalysisService(http, storageService, logger);
   securityAnalysisService = new SecurityAnalysisService(http, storageService, logger);
+  updateService = new UpdateService(app.getPath('userData'), app.getVersion(), logger, (st) => {
+    sendToRenderer('update:stateChanged', st);
+  });
 
   registerIpcHandlers(
     storageService,
@@ -440,11 +514,18 @@ app.whenReady().then(() => {
     marketService,
     indexAnalysisService,
     securityAnalysisService,
+    updateService,
   );
 
   logger.info('app', `FinDock v${app.getVersion()} initialized (${process.platform})`);
   createMainWindow();
   createTray();
+
+  if (storageService.getSettings().autoCheckUpdate) {
+    setTimeout(() => {
+      void updateService?.checkForUpdates(false);
+    }, 4500);
+  }
 
   app.on('activate', () => {
     showMainWindow();

@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   BarChart3,
+  ChevronRight,
   Flame,
   Globe,
   RefreshCw,
@@ -27,6 +28,7 @@ interface MarketOverviewViewProps {
   onRefresh: () => void;
   onInspectIndex: (index: MarketIndex) => void;
   onOpenGlobalMarket: () => void;
+  onInspectSector: (sector: SectorPerformance) => void;
 }
 
 type SectorSort = 'changeDesc' | 'inflowDesc' | 'inflowAsc';
@@ -49,6 +51,7 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
   onRefresh,
   onInspectIndex,
   onOpenGlobalMarket,
+  onInspectSector,
 }) => {
   const [sectorSort, setSectorSort] = useState<SectorSort>('changeDesc');
 
@@ -284,12 +287,25 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
               {topMovers.map((sec) => (
                 <div
                   key={sec.code}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onInspectSector(sec)}
+                  title={`点击查看「${sec.name}」成分股分页列表`}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
-                    padding: '4px 0',
+                    padding: '5px 8px',
+                    borderRadius: 'var(--radius-xs)',
+                    cursor: 'pointer',
+                    transition: 'background 140ms ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'var(--bg-hover)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
@@ -300,11 +316,12 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
                       </span>
                     )}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className={`tabular ${changeClass(sec.netInflow)}`} style={{ fontSize: 11.5 }}>
                       {formatAmount(sec.netInflow, amountUnit, true)}
                     </span>
                     <TrendPill value={sec.changePercent} size="sm" />
+                    <ChevronRight size={13} className="text-muted" />
                   </div>
                 </div>
               ))}
@@ -363,12 +380,18 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
                   <th className="text-right">成交额</th>
                   <th className="text-right">涨 / 跌家数</th>
                   <th>领涨股</th>
+                  <th className="text-right">成分股</th>
                 </tr>
               </thead>
               <tbody>
                 {sortedSectors.map((sec: SectorPerformance) => (
-                  <tr key={sec.code}>
-                    <td style={{ fontWeight: 600 }}>{sec.name}</td>
+                  <tr
+                    key={sec.code}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => onInspectSector(sec)}
+                    title={`点击进入「${sec.name}」查看分页成分股与资金流排行`}
+                  >
+                    <td style={{ fontWeight: 600, color: 'var(--accent)' }}>{sec.name}</td>
                     <td className="text-right">
                       <TrendPill value={sec.changePercent} size="sm" />
                     </td>
@@ -394,6 +417,15 @@ export const MarketOverviewView: React.FC<MarketOverviewViewProps> = ({
                       <span className="text-fall">{sec.fallingCount}</span>
                     </td>
                     <td className="text-secondary">{sec.representativeStock || '--'}</td>
+                    <td className="text-right">
+                      <span
+                        className="text-muted"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 11.5 }}
+                      >
+                        查看
+                        <ChevronRight size={13} />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

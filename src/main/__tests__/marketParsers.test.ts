@@ -13,6 +13,7 @@ import {
   parseRssItems,
   parseTencentQuotes,
   parseTongHuaShunSectors,
+  sortAndPaginateSectorStocks,
 } from '../marketDataService';
 import {
   isValidSecurityAsset,
@@ -34,17 +35,76 @@ describe('Market & Analysis Parsers', () => {
     expect(rows[0].fields[3]).toBe('3350.25');
   });
 
-  it('parses TongHuaShun HTML fallback sectors table', () => {
+  it('parses TongHuaShun HTML fallback sectors table and extracts real THS codes', () => {
     const html = `
       <table>
-        <tr><td>1</td><td>半导体</td><td>+2.85%</td><td>420.5</td><td>36.2</td><td>85</td><td>12</td><td>3.1</td><td>中芯国际</td></tr>
+        <tr><td>1</td><td><a href="http://q.10jqka.com.cn/thshy/detail/code/881121/">半导体</a></td><td>+2.85%</td><td>420.5</td><td>36.2</td><td>85</td><td>12</td><td>3.1</td><td>中芯国际</td></tr>
       </table>
     `;
     const sectors = parseTongHuaShunSectors(html);
     expect(sectors.length).toBe(1);
+    expect(sectors[0].code).toBe('ths:881121');
     expect(sectors[0].name).toBe('半导体');
     expect(sectors[0].changePercent).toBeCloseTo(2.85, 2);
     expect(sectors[0].netInflow).toBeCloseTo(36.2e8, 0);
+  });
+
+  it('sorts and paginates sector constituent stocks across change, inflow, outflow, and keyword filters', () => {
+    const sample = Array.from({ length: 22 }, (_, i) => ({
+      code: String(600001 + i),
+      name: `测试股${i + 1}`,
+      price: 10 + i,
+      change: i - 10,
+      changePercent: i - 10,
+      netInflow: (i - 8) * 1e7,
+      netInflowRatio: (i - 8) * 0.5,
+      amount: (25 - i) * 1e8,
+      turnoverRate: 1 + i * 0.3,
+      peRatio: 15 + i,
+      totalMarketCap: (100 + i * 10) * 1e8,
+      floatMarketCap: (80 + i * 10) * 1e8,
+    }));
+
+    const page1 = sortAndPaginateSectorStocks(sample, {
+      sectorCode: 'ths:881121',
+      sectorName: '半导体',
+      sort: 'changeDesc',
+      page: 1,
+      pageSize: 15,
+    });
+    expect(page1.total).toBe(22);
+    expect(page1.totalPages).toBe(2);
+    expect(page1.items.length).toBe(15);
+    expect(page1.items[0].changePercent).toBe(11);
+
+    const page2 = sortAndPaginateSectorStocks(sample, {
+      sectorCode: 'ths:881121',
+      sectorName: '半导体',
+      sort: 'changeDesc',
+      page: 2,
+      pageSize: 15,
+    });
+    expect(page2.items.length).toBe(7);
+
+    const outflow = sortAndPaginateSectorStocks(sample, {
+      sectorCode: 'ths:881121',
+      sectorName: '半导体',
+      sort: 'inflowAsc',
+      page: 1,
+      pageSize: 5,
+    });
+    expect(outflow.items[0].netInflow).toBe(-8e7);
+
+    const filtered = sortAndPaginateSectorStocks(sample, {
+      sectorCode: 'ths:881121',
+      sectorName: '半导体',
+      sort: 'amountDesc',
+      page: 1,
+      pageSize: 15,
+      keyword: '600003',
+    });
+    expect(filtered.total).toBe(1);
+    expect(filtered.items[0].code).toBe('600003');
   });
 
   it('parses RSS feed XML items cleanly', () => {

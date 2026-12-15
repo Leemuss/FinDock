@@ -15,7 +15,10 @@ import {
   MarketBreadthSummary,
   MarketIndex,
   MarketNewsItem,
+  SectorConstituentsPage,
   SectorPerformance,
+  SectorStockItem,
+  SectorStockSort,
   StockQuote,
   StockSuggestion,
 } from '../shared/types';
@@ -245,13 +248,14 @@ export function parseTongHuaShunSectors(html: string): SectorPerformance[] {
     if (!name || name === '板块') continue;
     const changePercent = num(tds[2].replace('%', ''), NaN);
     if (!Number.isFinite(changePercent)) continue;
+    const codeMatch = tr[1].match(/detail\/code\/(\d{6})\//i);
     const turnoverYi = num(tds[3], 0);
     const netInflowYi = num(tds[4], 0);
     const rising = Math.round(num(tds[5], 0));
     const falling = Math.round(num(tds[6], 0));
     const repStock = tds[8] ?? '';
     rows.push({
-      code: `ths:${name}`,
+      code: codeMatch ? `ths:${codeMatch[1]}` : `ths:${name}`,
       name,
       changePercent,
       netInflow: netInflowYi * 1e8,
@@ -269,9 +273,112 @@ export function parseTongHuaShunSectors(html: string): SectorPerformance[] {
   return rows;
 }
 
+const SECTOR_NAME_ALIASES: Record<string, string[]> = {
+  港口航运: ['航运港口', '交通运输'],
+  公路铁路运输: ['铁路公路', '交通运输'],
+  机场航运: ['航空机场', '交通运输'],
+  军工装备: ['航海装备', '航空装备', '地面兵装', '国防军工'],
+  军工电子: ['军工电子', '国防军工'],
+  旅游及酒店: ['旅游及景区', '酒店餐饮', '社会服务'],
+  饮料制造: ['饮料乳品', '非白酒', '食品饮料'],
+  油气开采及服务: ['油气开采', '油服工程', '石油石化'],
+  贵金属: ['贵金属', '有色金属'],
+  工业金属: ['工业金属', '有色金属'],
+  小金属: ['小金属', '有色金属'],
+  影视院线: ['影视院线', '传媒'],
+  贸易: ['贸易', '商贸零售'],
+  房地产: ['房地产开发', '房地产服务', '房地产'],
+};
+
+function normalizeSectorTitle(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[ⅠⅡⅢⅣⅤ12345]+$/g, '')
+    .replace(/(行业|板块|设备|制造|服务)$/g, '')
+    .trim();
+}
+
+export function sortAndPaginateSectorStocks(
+  allItems: SectorStockItem[],
+  params: {
+    sectorCode: string;
+    sectorName: string;
+    sort: SectorStockSort;
+    page: number;
+    pageSize?: number;
+    keyword?: string;
+  },
+): SectorConstituentsPage {
+  const pageSize = Math.max(5, Math.min(50, Math.round(params.pageSize ?? 15)));
+  const kw = params.keyword?.trim().toLowerCase() ?? '';
+  const filtered = kw
+    ? allItems.filter(
+        (item) =>
+          item.code.toLowerCase().includes(kw) || item.name.toLowerCase().includes(kw),
+      )
+    : [...allItems];
+
+  const nullDesc = (v: number | null | undefined): number =>
+    v !== null && v !== undefined && Number.isFinite(v) ? v : -Infinity;
+  const nullAsc = (v: number | null | undefined): number =>
+    v !== null && v !== undefined && Number.isFinite(v) ? v : Infinity;
+
+  filtered.sort((a, b) => {
+    switch (params.sort) {
+      case 'changeDesc':
+        return b.changePercent - a.changePercent || b.amount - a.amount;
+      case 'changeAsc':
+        return a.changePercent - b.changePercent || b.amount - a.amount;
+      case 'inflowDesc':
+        return nullDesc(b.netInflow) - nullDesc(a.netInflow) || b.changePercent - a.changePercent;
+      case 'inflowAsc':
+        return nullAsc(a.netInflow) - nullAsc(b.netInflow) || a.changePercent - b.changePercent;
+      case 'inflowRatioDesc':
+        return (
+          nullDesc(b.netInflowRatio) - nullDesc(a.netInflowRatio) ||
+          nullDesc(b.netInflow) - nullDesc(a.netInflow)
+        );
+      case 'amountDesc':
+        return b.amount - a.amount;
+      case 'turnoverDesc':
+        return nullDesc(b.turnoverRate) - nullDesc(a.turnoverRate);
+      case 'marketCapDesc':
+        return nullDesc(b.totalMarketCap) - nullDesc(a.totalMarketCap);
+      default:
+        return b.changePercent - a.changePercent;
+    }
+  });
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.max(1, Math.min(totalPages, Math.round(params.page || 1)));
+  const start = (safePage - 1) * pageSize;
+
+  return {
+    sectorCode: params.sectorCode,
+    sectorName: params.sectorName,
+    sort: params.sort,
+    page: safePage,
+    pageSize,
+    total,
+    totalPages,
+    items: filtered.slice(start, start + pageSize),
+  };
+}
+
+interface TencentBoardEntry {
+  code: string;
+  name: string;
+}
+
 export class MarketDataService {
   private readonly singleFlight = new SingleFlight();
   private readonly mutualFundNames = new Map<string, string>();
+  private tencentBoardsCache: { fetchedAt: number; boards: TencentBoardEntry[] } | null = null;
+  private readonly sectorConstituentsCache = new Map<
+    string,
+    { items: SectorStockItem[]; source: string; observedAt: string }
+  >();
 
   constructor(
     private readonly http: HttpClient,
@@ -809,6 +916,45 @@ export class MarketDataService {
         }
 
         const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        // 3rd fallback: Tencent hy2 industry boards
+        try {
+          const qqDoc = await this.http.getJson<Record<string, unknown>>(
+            'https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank?board_type=hy2&sort_type=priceRatio&direct=down&offset=0&count=150',
+            { referer: 'https://gu.qq.com/', timeoutMs: 7000 },
+          );
+          const list = ((qqDoc.data as Record<string, unknown> | undefined)?.rank_list ??
+            []) as Record<string, unknown>[];
+          const qqRows: SectorPerformance[] = list
+            .map((item): SectorPerformance => {
+              const lzg = item.lzg as Record<string, unknown> | undefined;
+              return {
+                code: `qq:${str(item.code)}`,
+                name: str(item.name),
+                changePercent: num(item.zdf),
+                netInflow: 0,
+                risingCount: 0,
+                fallingCount: 0,
+                flatCount: 0,
+                turnoverAmount: num(item.turnover) * 1e4,
+                netInflowRatio: 0,
+                representativeStock: str(lzg?.name),
+                representativeStockChangePercent: num(lzg?.zdf),
+                dataSource: 'tencent',
+                flowScope: 'net-flow',
+              };
+            })
+            .filter((s) => s.code && s.name);
+          if (qqRows.length > 0) {
+            const observedAt = new Date().toISOString();
+            this.storage.updateMarketCache((c) => {
+              c.sectors = { data: qqRows, source: 'tencent', observedAt };
+            });
+            return { data: qqRows, meta: { freshness: 'live', source: 'tencent', observedAt } };
+          }
+        } catch {
+          // Proceed to stale cache
+        }
+
         if (cached && cached.data.length > 0) {
           return {
             data: cached.data,
@@ -826,6 +972,340 @@ export class MarketDataService {
         };
       }
     });
+  }
+
+  private async getTencentBoardCatalog(): Promise<TencentBoardEntry[]> {
+    if (this.tencentBoardsCache && Date.now() - this.tencentBoardsCache.fetchedAt < 10 * 60_000) {
+      return this.tencentBoardsCache.boards;
+    }
+    const [hy2, hy1] = await Promise.all([
+      this.http
+        .getJson<Record<string, unknown>>(
+          'https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank?board_type=hy2&sort_type=priceRatio&direct=down&offset=0&count=200',
+          { referer: 'https://gu.qq.com/', timeoutMs: 7000 },
+        )
+        .catch(() => null),
+      this.http
+        .getJson<Record<string, unknown>>(
+          'https://proxy.finance.qq.com/cgi/cgi-bin/rank/pt/getRank?board_type=hy&sort_type=priceRatio&direct=down&offset=0&count=100',
+          { referer: 'https://gu.qq.com/', timeoutMs: 7000 },
+        )
+        .catch(() => null),
+    ]);
+    const parseList = (doc: Record<string, unknown> | null): TencentBoardEntry[] => {
+      const list = ((doc?.data as Record<string, unknown> | undefined)?.rank_list ?? []) as Record<
+        string,
+        unknown
+      >[];
+      return list
+        .map((x) => ({ code: str(x.code), name: str(x.name) }))
+        .filter((x) => x.code && x.name);
+    };
+    const boards = [...parseList(hy2), ...parseList(hy1)];
+    if (boards.length > 0) {
+      this.tencentBoardsCache = { fetchedAt: Date.now(), boards };
+    }
+    return boards;
+  }
+
+  private async resolveTencentBoardCode(
+    sectorCode: string,
+    sectorName: string,
+  ): Promise<string | null> {
+    if (sectorCode.startsWith('qq:')) {
+      return sectorCode.slice(3);
+    }
+    const boards = await this.getTencentBoardCatalog();
+    if (boards.length === 0) return null;
+
+    const cleanTarget = sectorName.trim().replace(/[ⅠⅡⅢⅣⅤ]+$/g, '');
+    const candidateNames = [cleanTarget, ...(SECTOR_NAME_ALIASES[cleanTarget] ?? [])];
+
+    // 1. Exact (ignoring Roman numerals)
+    for (const candidate of candidateNames) {
+      const exact = boards.find((b) => b.name.replace(/[ⅠⅡⅢⅣⅤ]+$/g, '') === candidate);
+      if (exact) return exact.code;
+    }
+    // 2. Substring or root match
+    const targetRoot = normalizeSectorTitle(cleanTarget);
+    for (const candidate of candidateNames) {
+      const fuzzy = boards.find((b) => {
+        const bn = b.name.replace(/[ⅠⅡⅢⅣⅤ]+$/g, '');
+        return (
+          bn.includes(candidate) ||
+          candidate.includes(bn) ||
+          (targetRoot.length >= 2 && normalizeSectorTitle(bn) === targetRoot)
+        );
+      });
+      if (fuzzy) return fuzzy.code;
+    }
+    return null;
+  }
+
+  private async enrichSectorStocksViaEastMoney(
+    baseItems: SectorStockItem[],
+  ): Promise<SectorStockItem[]> {
+    const valid = baseItems.filter((item) => normalizeAssetIdentifier(item.code) !== null);
+    if (valid.length === 0) return baseItems;
+
+    const chunkSize = 80;
+    const chunks: SectorStockItem[][] = [];
+    for (let i = 0; i < valid.length; i += chunkSize) {
+      chunks.push(valid.slice(i, i + chunkSize));
+    }
+
+    const flowMap = new Map<string, Record<string, unknown>>();
+    await Promise.all(
+      chunks.map(async (chunk) => {
+        const secids = chunk
+          .map((item) => {
+            try {
+              return toEastMoneySecId(item.code);
+            } catch {
+              return null;
+            }
+          })
+          .filter((x): x is string => Boolean(x))
+          .join(',');
+        if (!secids) return;
+        try {
+          const url =
+            `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secids}` +
+            '&fields=f12,f13,f14,f2,f3,f4,f6,f8,f9,f20,f21,f62,f184';
+          const doc = await this.getEastMoneyJson(url, 'https://quote.eastmoney.com/', 7000);
+          for (const row of this.extractDiff(doc)) {
+            const c = str(row.f12);
+            if (c) flowMap.set(c, row);
+          }
+        } catch {
+          // Keep base Tencent/THS figures if flow batch fails
+        }
+      }),
+    );
+
+    return baseItems.map((item) => {
+      const em = flowMap.get(item.code);
+      if (!em) return item;
+      const emPrice = num(em.f2);
+      return {
+        code: item.code,
+        name: str(em.f14) || item.name,
+        price: emPrice > 0 ? emPrice : item.price,
+        change: emPrice > 0 ? num(em.f4) : item.change,
+        changePercent: emPrice > 0 ? num(em.f3) : item.changePercent,
+        netInflow: nullableNum(em.f62),
+        netInflowRatio: nullableNum(em.f184),
+        amount: num(em.f6) > 0 ? num(em.f6) : item.amount,
+        turnoverRate: nullableNum(em.f8) ?? item.turnoverRate,
+        peRatio: nullableNum(em.f9) ?? item.peRatio,
+        totalMarketCap: nullableNum(em.f20) ?? item.totalMarketCap,
+        floatMarketCap: nullableNum(em.f21) ?? item.floatMarketCap,
+      };
+    });
+  }
+
+  async getSectorConstituents(params: {
+    sectorCode: string;
+    sectorName: string;
+    sort: SectorStockSort;
+    page: number;
+    pageSize?: number;
+    keyword?: string;
+    forceRefresh?: boolean;
+  }): Promise<DatasetResult<SectorConstituentsPage>> {
+    const cacheKey = `${params.sectorCode}|${params.sectorName}`;
+    const cached = this.sectorConstituentsCache.get(cacheKey);
+    if (!params.forceRefresh && cached && Date.now() - Date.parse(cached.observedAt) < 20_000) {
+      return {
+        data: sortAndPaginateSectorStocks(cached.items, params),
+        meta: { freshness: 'cached', source: cached.source, observedAt: cached.observedAt },
+      };
+    }
+
+    const rawResult = await this.singleFlight.run(`sector:constituents:${cacheKey}`, async () => {
+      const started = Date.now();
+      try {
+        let items: SectorStockItem[] = [];
+        let source = 'eastmoney';
+
+        // 1. Try EastMoney clist directly if BK code
+        if (/^BK\d+$/i.test(params.sectorCode)) {
+          try {
+            const url =
+              `https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=300&po=1&np=1&fltt=2&invt=2&fid=f3` +
+              `&fs=b:${params.sectorCode}+f:!50&fields=f12,f13,f14,f2,f3,f4,f6,f8,f9,f20,f21,f62,f184`;
+            const doc = await this.getEastMoneyJson(url, 'https://quote.eastmoney.com/', 3500);
+            items = this.extractDiff(doc)
+              .map((row): SectorStockItem => ({
+                code: str(row.f12),
+                name: str(row.f14),
+                price: num(row.f2),
+                change: num(row.f4),
+                changePercent: num(row.f3),
+                netInflow: nullableNum(row.f62),
+                netInflowRatio: nullableNum(row.f184),
+                amount: num(row.f6),
+                turnoverRate: nullableNum(row.f8),
+                peRatio: nullableNum(row.f9),
+                totalMarketCap: nullableNum(row.f20),
+                floatMarketCap: nullableNum(row.f21),
+              }))
+              .filter((s) => s.code && s.name && s.price > 0);
+          } catch {
+            // Fall through to universal Tencent + EastMoney ulist enrichment
+          }
+        }
+
+        // 2. Universal reliable route: Tencent board constituents (max 200/chunk) + EastMoney ulist.np main-force flow enrichment
+        if (items.length === 0) {
+          const qqBoard = await this.resolveTencentBoardCode(params.sectorCode, params.sectorName);
+          if (qqBoard) {
+            const fetchQqChunk = async (offset: number): Promise<{ total: number; rows: Record<string, unknown>[] }> => {
+              const qqUrl =
+                `https://proxy.finance.qq.com/cgi/cgi-bin/rank/hs/getBoardRankList` +
+                `?_appver=11.17.0&board_code=${encodeURIComponent(qqBoard)}&sort_type=priceRatio&direct=down&offset=${offset}&count=200`;
+              const qqDoc = await this.http.getJson<Record<string, unknown>>(qqUrl, {
+                referer: 'https://gu.qq.com/',
+                timeoutMs: 8000,
+              });
+              const dataObj = qqDoc.data as Record<string, unknown> | undefined;
+              const rows = Array.isArray(dataObj?.rank_list)
+                ? (dataObj!.rank_list as Record<string, unknown>[])
+                : [];
+              return { total: num(dataObj?.total, rows.length), rows };
+            };
+
+            const first = await fetchQqChunk(0);
+            const allRows = [...first.rows];
+            if (first.total > 200 && first.rows.length > 0) {
+              const extraOffsets: number[] = [];
+              for (let off = 200; off < Math.min(first.total, 800); off += 200) {
+                extraOffsets.push(off);
+              }
+              const extraChunks = await Promise.all(
+                extraOffsets.map((off) => fetchQqChunk(off).catch(() => ({ total: 0, rows: [] }))),
+              );
+              for (const chunk of extraChunks) {
+                allRows.push(...chunk.rows);
+              }
+            }
+
+            const seenCodes = new Set<string>();
+            const baseItems: SectorStockItem[] = [];
+            for (const row of allRows) {
+              const rawCode = str(row.code);
+              const six = rawCode.replace(/^(sh|sz|bj)/i, '');
+              if (!/^\d{6}$/.test(six) || seenCodes.has(six)) continue;
+              const name = str(row.name);
+              if (!name) continue;
+              seenCodes.add(six);
+              const totalCapYi = nullableNum(row.zsz);
+              const floatCapYi = nullableNum(row.ltsz);
+              baseItems.push({
+                code: six,
+                name,
+                price: num(row.zxj),
+                change: num(row.zd),
+                changePercent: num(row.zdf),
+                netInflow: null,
+                netInflowRatio: null,
+                amount: num(row.turnover) * 1e4,
+                turnoverRate: nullableNum(row.hsl),
+                peRatio: nullableNum(row.pe_ttm),
+                totalMarketCap: totalCapYi !== null ? totalCapYi * 1e8 : null,
+                floatMarketCap: floatCapYi !== null ? floatCapYi * 1e8 : null,
+              });
+            }
+
+            if (baseItems.length > 0) {
+              items = await this.enrichSectorStocksViaEastMoney(baseItems);
+              source = 'tencent+eastmoney-flow';
+            }
+          }
+        }
+
+        // 3. Fallback: TongHuaShun sector detail page codes + EastMoney ulist.np enrichment
+        if (items.length === 0 && /^ths:\d{6}$/.test(params.sectorCode)) {
+          const thsId = params.sectorCode.slice(4);
+          const html = await this.http.getText(
+            `https://q.10jqka.com.cn/thshy/detail/code/${thsId}/`,
+            { referer: 'https://q.10jqka.com.cn/thshy/', encoding: 'gbk', timeoutMs: 8000 },
+          );
+          const stockCodes = Array.from(
+            new Set(
+              Array.from(
+                html.matchAll(/href="https?:\/\/stockpage\.10jqka\.com\.cn\/(\d{6})\//gi),
+              ).map((m) => m[1]),
+            ),
+          );
+          if (stockCodes.length > 0) {
+            const placeholder: SectorStockItem[] = stockCodes.map((c) => ({
+              code: c,
+              name: c,
+              price: 0,
+              change: 0,
+              changePercent: 0,
+              netInflow: null,
+              netInflowRatio: null,
+              amount: 0,
+              turnoverRate: null,
+              peRatio: null,
+              totalMarketCap: null,
+              floatMarketCap: null,
+            }));
+            items = (await this.enrichSectorStocksViaEastMoney(placeholder)).filter(
+              (x) => x.price > 0,
+            );
+            source = 'tonghuashun+eastmoney-flow';
+          }
+        }
+
+        if (items.length > 0) {
+          const observedAt = new Date().toISOString();
+          if (this.sectorConstituentsCache.size > 30) {
+            const firstKey = this.sectorConstituentsCache.keys().next().value;
+            if (firstKey) this.sectorConstituentsCache.delete(firstKey);
+          }
+          this.sectorConstituentsCache.set(cacheKey, { items, source, observedAt });
+          this.logger.info(
+            'market.sectorConstituents',
+            `Loaded ${items.length} stocks for ${params.sectorName} (${source})`,
+            Date.now() - started,
+          );
+          return { items, meta: { freshness: 'live' as const, source, observedAt } };
+        }
+
+        throw new Error(`未获取到「${params.sectorName}」成分股数据`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.warn('market.sectorConstituents', `Failed for ${params.sectorName}: ${msg}`);
+        if (cached && cached.items.length > 0) {
+          return {
+            items: cached.items,
+            meta: {
+              freshness: 'stale' as const,
+              source: cached.source,
+              observedAt: cached.observedAt,
+              error: msg,
+            },
+          };
+        }
+        return {
+          items: [] as SectorStockItem[],
+          meta: {
+            freshness: 'empty' as const,
+            source: 'none',
+            observedAt: new Date().toISOString(),
+            error: msg,
+          },
+        };
+      }
+    });
+
+    return {
+      data: sortAndPaginateSectorStocks(rawResult.items, params),
+      meta: rawResult.meta,
+    };
   }
 
   // =========================================================================

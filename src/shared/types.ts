@@ -132,6 +132,72 @@ export interface SectorPerformance {
   flowScope: SectorFlowScope;
 }
 
+export type SectorStockSort =
+  | 'changeDesc'
+  | 'changeAsc'
+  | 'inflowDesc'
+  | 'inflowAsc'
+  | 'inflowRatioDesc'
+  | 'amountDesc'
+  | 'turnoverDesc'
+  | 'marketCapDesc';
+
+export interface SectorStockItem {
+  code: string;
+  name: string;
+  price: number;
+  change: number;
+  changePercent: number;
+  netInflow: number | null;
+  netInflowRatio: number | null;
+  amount: number;
+  turnoverRate: number | null;
+  peRatio: number | null;
+  totalMarketCap: number | null;
+  floatMarketCap: number | null;
+}
+
+export interface SectorConstituentsPage {
+  sectorCode: string;
+  sectorName: string;
+  sort: SectorStockSort;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  items: SectorStockItem[];
+}
+
+export type UpdateMode = 'hot' | 'installer' | 'none';
+export type UpdateCheckStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'up-to-date'
+  | 'downloading'
+  | 'ready'
+  | 'error';
+
+export interface UpdateState {
+  status: UpdateCheckStatus;
+  currentVersion: string;
+  coreVersion: string;
+  hotVersion: string | null;
+  latestVersion: string | null;
+  mode: UpdateMode;
+  releaseNotes: string;
+  publishedAt: string | null;
+  releaseUrl: string;
+  assetName: string | null;
+  assetSize: number | null;
+  downloadProgress: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  downloadedFilePath: string | null;
+  error: string | null;
+  checkedAtUtc: string | null;
+}
+
 export interface Candle {
   time: string; // YYYY-MM-DD or YYYY-MM-DD HH:mm
   open: number;
@@ -473,6 +539,8 @@ export interface AppSettings {
   chartShowBoll: boolean;
   refreshIntervalSeconds: number;
   h00922LastKnownDate: string | null;
+  autoCheckUpdate: boolean;
+  ignoredUpdateVersion: string | null;
 }
 
 export interface FinDockBackup {
@@ -546,6 +614,15 @@ export interface FinDockApi {
 
   // Market Data
   getOverview: (forceRefresh?: boolean) => Promise<OverviewBundle>;
+  getSectorConstituents: (params: {
+    sectorCode: string;
+    sectorName: string;
+    sort: SectorStockSort;
+    page: number;
+    pageSize?: number;
+    keyword?: string;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<SectorConstituentsPage>>;
   getGlobalMarket: (forceRefresh?: boolean) => Promise<GlobalMarketBundle>;
   getGlobalIndices: (forceRefresh?: boolean) => Promise<DatasetResult<MarketIndex[]>>;
   getNews: (count?: number, forceRefresh?: boolean) => Promise<DatasetResult<MarketNewsItem[]>>;
@@ -586,4 +663,12 @@ export interface FinDockApi {
     asset: SecurityAnalysisAsset,
     forceRefresh?: boolean,
   ) => Promise<DatasetResult<SecurityAnalysisSnapshot | null>>;
+
+  // Dual-Mode Hot & Installer Update
+  getUpdateState: () => Promise<UpdateState>;
+  checkForUpdates: (manual?: boolean) => Promise<UpdateState>;
+  downloadUpdate: () => Promise<UpdateState>;
+  applyUpdate: () => Promise<{ applied: boolean; message: string }>;
+  rollbackHotUpdate: () => Promise<UpdateState>;
+  onUpdateStateChanged: (callback: (state: UpdateState) => void) => () => void;
 }

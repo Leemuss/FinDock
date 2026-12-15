@@ -13,6 +13,7 @@ import {
   Power,
   RefreshCw,
   Settings,
+  Sparkles,
   Square,
   Star,
   Sun,
@@ -29,8 +30,10 @@ import {
   MarketNewsItem,
   OverviewBundle,
   PrivacySettings,
+  SectorPerformance,
   StockQuote,
   ThemeMode,
+  UpdateState,
 } from '../shared/types';
 import { isMutualFundId, MAJOR_INDEX_SECIDS } from '../shared/domain/assetIdentifier';
 import { getAshareTradingSession } from '../shared/domain/marketBreadth';
@@ -42,8 +45,10 @@ import { IndexAnalysisView } from './components/IndexAnalysisView';
 import { IndexQuotesView } from './components/IndexQuotesView';
 import { MarketOverviewView } from './components/MarketOverviewView';
 import { NewsView } from './components/NewsView';
+import { SectorDetailView } from './components/SectorDetailView';
 import { SecurityAnalysisView } from './components/SecurityAnalysisView';
 import { SettingsView } from './components/SettingsView';
+import { UpdateModal } from './components/UpdateModal';
 import { WatchlistView } from './components/WatchlistView';
 import { formatClockTime } from './utils/format';
 
@@ -62,6 +67,8 @@ const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   chartShowBoll: false,
   refreshIntervalSeconds: 15,
   h00922LastKnownDate: null,
+  autoCheckUpdate: true,
+  ignoredUpdateVersion: null,
 };
 
 const NAV_ITEMS: ReadonlyArray<{
@@ -152,8 +159,10 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.1.1');
+  const [appVersion, setAppVersion] = useState('1.2.0');
   const [isMaximized, setIsMaximized] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
 
   const [watchlist, setWatchlist] = useState<string[]>([]);
   const [holdings, setHoldings] = useState<HoldingRecord[]>([]);
@@ -169,6 +178,7 @@ export const App: React.FC = () => {
   const [selectedIndexSecId, setSelectedIndexSecId] = useState<string>(MAJOR_INDEX_SECIDS[0].secId);
   const [selectedWatchlistCode, setSelectedWatchlistCode] = useState<string | null>(null);
   const [activeFundDetailId, setActiveFundDetailId] = useState<string | null>(null);
+  const [activeSector, setActiveSector] = useState<SectorPerformance | null>(null);
   const [sessionTick, setSessionTick] = useState(0);
 
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -274,18 +284,20 @@ export const App: React.FC = () => {
   // Window-first boot: load local settings/user lists immediately, then kick off async network fetches
   useEffect(() => {
     void (async () => {
-      const [loadedSettings, wl, pf, ver, maximized] = await Promise.all([
+      const [loadedSettings, wl, pf, ver, maximized, initUpdate] = await Promise.all([
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.1.1'),
+        window.finDockApi.getAppVersion().catch(() => '1.2.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
+        window.finDockApi.getUpdateState().catch(() => null),
       ]);
       setSettings(loadedSettings);
       setWatchlist(wl);
       setHoldings(pf);
       setAppVersion(ver);
       setIsMaximized(maximized);
+      if (initUpdate) setUpdateState(initUpdate);
       if (wl.length > 0) setSelectedWatchlistCode((prev) => prev ?? wl[0]);
 
       // Background asynchronous market fetch (non-blocking)
@@ -301,9 +313,14 @@ export const App: React.FC = () => {
     })();
 
     const offMax = window.finDockApi.onWindowMaximizedChanged((max) => setIsMaximized(max));
+    const offUpdate = window.finDockApi.onUpdateStateChanged((st) => {
+      setUpdateState(st);
+      if (st.currentVersion) setAppVersion(st.currentVersion);
+    });
     const sessionTimer = window.setInterval(() => setSessionTick((t) => t + 1), 60_000);
     return () => {
       offMax();
+      offUpdate();
       window.clearInterval(sessionTimer);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
@@ -360,10 +377,12 @@ export const App: React.FC = () => {
       if (idx >= 1 && idx <= NAV_ITEMS.length) {
         e.preventDefault();
         setActiveFundDetailId(null);
+        setActiveSector(null);
         setPage(NAV_ITEMS[idx - 1].key);
       } else if (e.key === ',') {
         e.preventDefault();
         setActiveFundDetailId(null);
+        setActiveSector(null);
         setPage('settings');
       } else if (e.key.toLowerCase() === 'r') {
         e.preventDefault();
@@ -415,6 +434,57 @@ export const App: React.FC = () => {
     showToast('success', `已添加 ${label || identifier} 到自选股`);
   };
 
+  const handleCheckUpdateManual = async () => {
+    const st = await window.finDockApi.checkForUpdates(true);
+    setUpdateState(st);
+    if (st.status === 'available' && st.latestVersion) {
+      if (settings.ignoredUpdateVersion === st.latestVersion) {
+        void updateSettings({ ignoredUpdateVersion: null });
+      }
+      setUpdateModalOpen(true);
+    } else if (st.status === 'up-to-date') {
+      showToast('info', `当前已是最新版本 v${st.currentVersion}`);
+    } else if (st.status === 'error' && st.error) {
+      showToast('danger', st.error);
+    }
+  };
+
+  const handleDownloadUpdate = async () => {
+    const st = await window.finDockApi.downloadUpdate();
+    setUpdateState(st);
+    if (st.status === 'ready') {
+      showToast(
+        'success',
+        st.mode === 'hot' ? '热更新包已校验就绪，点击即可一键生效' : '新版本安装包已下载完成',
+      );
+    } else if (st.error) {
+      showToast('danger', st.error);
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    const res = await window.finDockApi.applyUpdate();
+    if (res.applied) {
+      setUpdateModalOpen(false);
+      showToast('success', res.message);
+    } else {
+      showToast('danger', res.message);
+    }
+  };
+
+  const handleRollbackHotUpdate = async () => {
+    const st = await window.finDockApi.rollbackHotUpdate();
+    setUpdateState(st);
+    setUpdateModalOpen(false);
+    showToast('info', `已回退至内置版本 v${st.coreVersion}`);
+  };
+
+  const showTopbarUpdatePill = Boolean(
+    updateState &&
+      ['available', 'downloading', 'ready'].includes(updateState.status) &&
+      (!updateState.latestVersion || settings.ignoredUpdateVersion !== updateState.latestVersion),
+  );
+
   const activeNav = NAV_ITEMS.find((n) => n.key === page) ?? NAV_ITEMS[0];
 
   const renderNavSection = (section: 'market' | 'analysis' | 'portfolio', title: string) => (
@@ -430,6 +500,7 @@ export const App: React.FC = () => {
             className={`nav-item ${isActive ? 'active' : ''}`}
             onClick={() => {
               setActiveFundDetailId(null);
+              setActiveSector(null);
               setPage(item.key);
             }}
           >
@@ -515,12 +586,31 @@ export const App: React.FC = () => {
           <div className="topbar-left">
             <Activity size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <span className="topbar-title">
-              {activeFundDetailId ? '场外基金详情' : activeNav.label}
+              {activeFundDetailId
+                ? '场外基金详情'
+                : page === 'overview' && activeSector
+                  ? `${activeSector.name} · 成分股`
+                  : activeNav.label}
             </span>
             <span className="topbar-sub">{activeNav.subtitle}</span>
           </div>
 
           <div className="topbar-actions">
+            {showTopbarUpdatePill && updateState && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => setUpdateModalOpen(true)}
+                title="点击查看版本热更新详情"
+              >
+                <Sparkles size={12.5} />
+                {updateState.status === 'ready'
+                  ? '更新就绪'
+                  : updateState.status === 'downloading'
+                    ? `更新中 ${updateState.downloadProgress}%`
+                    : `新版本 v${updateState.latestVersion}`}
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
@@ -571,16 +661,27 @@ export const App: React.FC = () => {
         </header>
 
         <div className="content-scroll">
-          {page === 'overview' && (
-            <MarketOverviewView
-              overview={overview}
-              loading={overviewLoading}
-              amountUnit={settings.amountUnit}
-              onRefresh={() => void refreshOverview(true)}
-              onInspectIndex={handleInspectIndex}
-              onOpenGlobalMarket={() => setPage('global')}
-            />
-          )}
+          {page === 'overview' &&
+            (activeSector ? (
+              <SectorDetailView
+                sector={activeSector}
+                watchlist={watchlist}
+                amountUnit={settings.amountUnit}
+                onBack={() => setActiveSector(null)}
+                onInspectStock={handleInspectHoldingAsset}
+                onAddWatchlist={handleAddWatchlistFromGlobal}
+              />
+            ) : (
+              <MarketOverviewView
+                overview={overview}
+                loading={overviewLoading}
+                amountUnit={settings.amountUnit}
+                onRefresh={() => void refreshOverview(true)}
+                onInspectIndex={handleInspectIndex}
+                onOpenGlobalMarket={() => setPage('global')}
+                onInspectSector={(sec) => setActiveSector(sec)}
+              />
+            ))}
 
           {page === 'global' && (
             <GlobalMarketView
@@ -694,6 +795,10 @@ export const App: React.FC = () => {
             <SettingsView
               settings={settings}
               appVersion={appVersion}
+              updateState={updateState}
+              onCheckUpdate={handleCheckUpdateManual}
+              onOpenUpdateModal={() => setUpdateModalOpen(true)}
+              onRollbackHotUpdate={handleRollbackHotUpdate}
               onUpdateSettings={updateSettings}
               onDataImported={reloadUserData}
               onToast={showToast}
@@ -701,6 +806,22 @@ export const App: React.FC = () => {
           )}
         </div>
       </main>
+
+      {updateModalOpen && updateState && (
+        <UpdateModal
+          state={updateState}
+          onClose={() => setUpdateModalOpen(false)}
+          onCheck={handleCheckUpdateManual}
+          onDownload={handleDownloadUpdate}
+          onApply={handleApplyUpdate}
+          onIgnoreVersion={async (ver) => {
+            await updateSettings({ ignoredUpdateVersion: ver });
+            setUpdateModalOpen(false);
+            showToast('info', `已暂忽略 v${ver} 提醒，后续仍可在「应用设置」中手动检查更新`);
+          }}
+          onRollback={handleRollbackHotUpdate}
+        />
+      )}
 
       {toast && (
         <div className="toast-container">

@@ -1662,6 +1662,21 @@ button {
   animation: qlSheetIn 180ms var(--ease-spring);
 }
 
+.quicklook-sheet-md {
+  width: min(720px, calc(100vw - 48px));
+  height: min(650px, calc(100vh - 56px));
+}
+
+.quicklook-pinned-zone {
+  flex-shrink: 0;
+  padding: 13px 18px 12px;
+  background: var(--bg-pane);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .quicklook-head {
   display: flex;
   align-items: center;

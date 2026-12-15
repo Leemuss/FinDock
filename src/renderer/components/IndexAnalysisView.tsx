@@ -132,6 +132,19 @@ export const IndexAnalysisView: React.FC<IndexAnalysisViewProps> = ({
   const showReminderBanner =
     activeInstrument.id === DIVIDEND_TOTAL_RETURN.id && isReminderZone(zone);
 
+  // Close floating catalog sheet on Escape (macOS Quick Look convention)
+  useEffect(() => {
+    if (catalogModal === 'none') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setCatalogModal('none');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [catalogModal]);
+
   // Search candidates when add modal opens or query changes
   useEffect(() => {
     if (catalogModal !== 'add') return;
@@ -412,102 +425,221 @@ export const IndexAnalysisView: React.FC<IndexAnalysisViewProps> = ({
         height={420}
       />
 
-      {/* Add / Manage Catalog Modal */}
+      {/* macOS Quick-Look Frosted Floating Sheet for Index Catalog Add & Manage */}
       {catalogModal !== 'none' && (
-        <div className="modal-backdrop" onClick={() => setCatalogModal('none')}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-head">
-              <span style={{ fontWeight: 650, fontSize: 14 }}>
-                {catalogModal === 'add' ? '添加核验指数到个人目录' : '管理个人指数目录'}
-              </span>
-              <button type="button" className="icon-btn" onClick={() => setCatalogModal('none')}>
-                <X size={16} />
-              </button>
-            </div>
+        <div
+          className="quicklook-backdrop"
+          onClick={() => setCatalogModal('none')}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="quicklook-sheet quicklook-sheet-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="quicklook-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700, fontSize: 15 }}>个人指数目录</span>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`segmented-btn ${catalogModal === 'add' ? 'active' : ''}`}
+                    onClick={() => setCatalogModal('add')}
+                  >
+                    <Plus size={12} style={{ marginRight: 3, verticalAlign: '-1px' }} />
+                    添加核验指数
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-btn ${catalogModal === 'manage' ? 'active' : ''}`}
+                    onClick={() => setCatalogModal('manage')}
+                  >
+                    <Settings2 size={12} style={{ marginRight: 3, verticalAlign: '-1px' }} />
+                    管理目录 ({instruments.length})
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="quicklook-kbd" title="按 Esc 键可随时关闭">
+                  ESC 关闭
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setCatalogModal('none')}
+                  title="关闭悬浮窗 (Esc)"
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background: 'var(--bg-segmented)',
+                  }}
+                >
+                  <X size={14.5} />
+                </button>
+              </div>
+            </header>
 
             {catalogModal === 'add' ? (
-              <div className="modal-body">
-                <input
-                  className="input"
-                  placeholder="搜索代码或名称（支持红利低波 H30269、沪深300、标普500 SPX、纳指100 NDX100、恒生 HSI、恒生科技 HSTECH、日经225 N225、德国DAX）"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  autoFocus
-                />
-                <div className="text-muted" style={{ fontSize: 11.5 }}>
-                  所有待加入指数均须通过官方身份口径匹配与历史探测，绝不使用同代码股票或 ETF 冒充。
-                </div>
-
-                {searching && <span className="text-muted">搜索中...</span>}
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {candidates.map((c) => {
-                    const alreadyAdded = instruments.some((i) => i.id === c.key);
-                    return (
-                      <div
-                        key={c.key}
-                        className="card-tight"
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 600 }}>
-                            {c.name} <span className="mono text-muted">{c.code}</span>
-                          </div>
-                          <div className="text-muted" style={{ fontSize: 11.5 }}>
-                            {c.canVerify
-                              ? c.kind === 'total-return'
-                                ? '官方核验 · 全收益口径'
-                                : '官方核验 · 价格指数口径'
-                              : '未核实收益口径（不支持直接加入）'}
-                          </div>
-                        </div>
-                        {alreadyAdded ? (
-                          <span className="badge badge-muted">已在目录</span>
-                        ) : c.canVerify ? (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            disabled={verifyingKey === c.key}
-                            onClick={() => void handleVerifyCandidate(c)}
-                          >
-                            {verifyingKey === c.key ? '核验中...' : '探测并预览'}
-                          </button>
-                        ) : (
-                          <span className="badge badge-warning">不支持</span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {verification && (
+              <>
+                {/* Pinned Top Zone: Search + Instant Verification & Confirm Card (Never Scrolled Out of View) */}
+                <div className="quicklook-pinned-zone">
+                  <input
+                    className="input"
+                    placeholder="搜索代码或名称（红利低波 H30269、沪深300、标普500 SPX、纳指100 NDX100、恒生 HSI、日经225 N225...）"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    autoFocus
+                  />
                   <div
-                    className="card-tight"
                     style={{
-                      border: '1px solid var(--accent)',
-                      background: 'var(--accent-soft)',
                       display: 'flex',
-                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
                       gap: 8,
+                      fontSize: 11.5,
                     }}
+                    className="text-muted"
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 650 }}>
-                      <CheckCircle2 size={15} style={{ color: 'var(--accent)' }} />
-                      <span>历史核验通过：{verification.candidate.name} ({verification.candidate.code})</span>
-                    </div>
-                    <div className="text-secondary tabular" style={{ fontSize: 12 }}>
-                      实际覆盖：{verification.entry.historyStart} 至 {verification.entry.historyEnd}（共 {verification.entry.sampleCount} 个交易日）· 最新收盘 {formatPrice(verification.snapshot.points[verification.snapshot.points.length - 1]?.close)}
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleConfirmAdd()}>
-                        确认加入目录
-                      </button>
-                    </div>
+                    <span>
+                      所有待加入指数均须通过官方身份口径与历史探测，绝不使用同代码股票或 ETF 冒充。
+                    </span>
+                    {searching && <span style={{ whiteSpace: 'nowrap' }}>搜索中...</span>}
                   </div>
-                )}
-              </div>
+
+                  {verifyingKey && (
+                    <div
+                      className="card-tight"
+                      style={{
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--bg-card)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <RefreshCw size={14} className="spin" style={{ color: 'var(--accent)' }} />
+                      <span>
+                        正在探测核验「
+                        {candidates.find((c) => c.key === verifyingKey)?.name ?? verifyingKey}
+                        」官方历史交易序列，请稍候...
+                      </span>
+                    </div>
+                  )}
+
+                  {verification && !verifyingKey && (
+                    <div
+                      className="card-tight"
+                      style={{
+                        border: '1.5px solid var(--accent)',
+                        background: 'var(--accent-soft)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                          <CheckCircle2 size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                          <span>
+                            历史核验通过：{verification.candidate.name} ({verification.candidate.code})
+                          </span>
+                        </div>
+                        <div className="text-secondary tabular" style={{ fontSize: 12 }}>
+                          实际覆盖：{verification.entry.historyStart} 至 {verification.entry.historyEnd}
+                          （共 {verification.entry.sampleCount} 个交易日）· 最新收盘{' '}
+                          {formatPrice(
+                            verification.snapshot.points[verification.snapshot.points.length - 1]?.close,
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setVerification(null)}
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={() => void handleConfirmAdd()}
+                        >
+                          <CheckCircle2 size={13} />
+                          确认加入目录
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Independently Scrollable Candidate List */}
+                <div className="quicklook-body" style={{ flex: 1, minHeight: 0 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {candidates.map((c) => {
+                      const alreadyAdded = instruments.some((i) => i.id === c.key);
+                      const isVerifiedThis = verification?.candidate.key === c.key;
+                      return (
+                        <div
+                          key={c.key}
+                          className="card-tight"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            border: isVerifiedThis ? '1px solid var(--accent)' : undefined,
+                            background: isVerifiedThis ? 'var(--accent-soft)' : undefined,
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600 }}>
+                              {c.name} <span className="mono text-muted">{c.code}</span>
+                            </div>
+                            <div className="text-muted" style={{ fontSize: 11.5 }}>
+                              {c.canVerify
+                                ? c.kind === 'total-return'
+                                  ? '官方核验 · 全收益口径'
+                                  : '官方核验 · 价格指数口径'
+                                : '未核实收益口径（不支持直接加入）'}
+                            </div>
+                          </div>
+                          {alreadyAdded ? (
+                            <span className="badge badge-muted">已在目录</span>
+                          ) : isVerifiedThis ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              onClick={() => void handleConfirmAdd()}
+                            >
+                              <CheckCircle2 size={12.5} />
+                              确认加入目录
+                            </button>
+                          ) : c.canVerify ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              disabled={verifyingKey === c.key}
+                              onClick={() => void handleVerifyCandidate(c)}
+                            >
+                              {verifyingKey === c.key ? '核验中...' : '探测并预览'}
+                            </button>
+                          ) : (
+                            <span className="badge badge-warning">不支持</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
             ) : (
-              <div className="modal-body">
+              <div className="quicklook-body" style={{ flex: 1, minHeight: 0 }}>
                 <div className="text-muted" style={{ fontSize: 12 }}>
                   内置中证红利全收益与价格指数不可移除；移除自定义指数仅取消关注，保留本地历史缓存。
                 </div>

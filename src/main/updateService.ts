@@ -4,19 +4,26 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { UpdateMode, UpdateState } from '../shared/types';
+import {
+  compareVersions,
+  FINDOCK_LATEST_RELEASE_API,
+  FINDOCK_RELEASES_PAGE_URL,
+  FINDOCK_STATIC_VERSION_URL,
+  normalizeSemver,
+  NormalizedReleaseInfo,
+  parseGitHubReleasePayload,
+  parseStaticVersionManifest,
+  ReleaseAssetDescriptor,
+} from '../shared/domain/versionCheck';
 import { DiagnosticLogger } from './logger';
 import { writeAtomicJson } from './storageService';
 
-const GITHUB_OWNER = 'Leemuss';
-const GITHUB_REPO = 'FinDock';
-const RELEASES_PAGE_URL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
-const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
+export { compareVersions, normalizeSemver };
 
-export interface GitHubReleaseAsset {
-  name: string;
-  browser_download_url: string;
-  size: number;
-}
+const RELEASES_PAGE_URL = FINDOCK_RELEASES_PAGE_URL;
+const LATEST_RELEASE_API = FINDOCK_LATEST_RELEASE_API;
+
+export type GitHubReleaseAsset = ReleaseAssetDescriptor;
 
 export interface GitHubReleasePayload {
   tag_name?: string;
@@ -40,29 +47,6 @@ export interface ActiveHotPatchRecord {
   coreVersion: string;
   sha256: string;
   installedAtUtc: string;
-}
-
-export function normalizeSemver(raw: string): string {
-  return raw.trim().replace(/^v/i, '');
-}
-
-export function compareVersions(a: string, b: string): number {
-  const pa = normalizeSemver(a)
-    .split(/[.+-]/)
-    .slice(0, 3)
-    .map((n) => Number.parseInt(n, 10) || 0);
-  const pb = normalizeSemver(b)
-    .split(/[.+-]/)
-    .slice(0, 3)
-    .map((n) => Number.parseInt(n, 10) || 0);
-  const len = Math.max(pa.length, pb.length, 3);
-  for (let i = 0; i < len; i++) {
-    const da = pa[i] ?? 0;
-    const db = pb[i] ?? 0;
-    if (da > db) return 1;
-    if (da < db) return -1;
-  }
-  return 0;
 }
 
 export function computeHotFilesSha256(files: Record<string, string>): string {
@@ -302,6 +286,45 @@ export class UpdateService {
     };
   }
 
+  private async fetchLatestReleaseInfo(): Promise<NormalizedReleaseInfo> {
+    const fetchFn = resolveFetch();
+    let apiError = '';
+    try {
+      const res = await fetchFn(LATEST_RELEASE_API, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': `FinDock/${this.state.currentVersion}`,
+        },
+      });
+      if (!res.ok) {
+        throw new Error(`GitHub Release 接口返回 HTTP ${res.status}`);
+      }
+      const raw = (await res.json()) as Record<string, unknown>;
+      const parsed = parseGitHubReleasePayload(raw);
+      if (parsed) return parsed;
+      throw new Error('未解析到有效发布版本号');
+    } catch (err) {
+      apiError = err instanceof Error ? err.message : String(err);
+      this.logger.warn('update', `GitHub API release check failed, trying static manifest: ${apiError}`);
+    }
+
+    const fallbackRes = await fetchFn(FINDOCK_STATIC_VERSION_URL, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': `FinDock/${this.state.currentVersion}`,
+      },
+    });
+    if (!fallbackRes.ok) {
+      throw new Error(apiError || `官网版本清单返回 HTTP ${fallbackRes.status}`);
+    }
+    const manifestRaw = (await fallbackRes.json()) as Record<string, unknown>;
+    const parsedManifest = parseStaticVersionManifest(manifestRaw);
+    if (!parsedManifest) {
+      throw new Error(apiError || '官网版本清单格式无效');
+    }
+    return parsedManifest;
+  }
+
   async checkForUpdates(manual = false): Promise<UpdateState> {
     if (this.checkInFlight) return this.checkInFlight;
 
@@ -309,23 +332,9 @@ export class UpdateService {
       this.emit({ status: 'checking', error: null });
       const started = Date.now();
       try {
-        const fetchFn = resolveFetch();
-        const res = await fetchFn(LATEST_RELEASE_API, {
-          headers: {
-            Accept: 'application/vnd.github+json',
-            'User-Agent': `FinDock/${this.state.currentVersion}`,
-          },
-        });
-        if (!res.ok) {
-          throw new Error(`GitHub Release 接口返回 HTTP ${res.status}`);
-        }
-        const release = (await res.json()) as GitHubReleasePayload;
-        const latestVer = normalizeSemver(release.tag_name || release.name || '');
-        if (!latestVer) {
-          throw new Error('未解析到有效发布版本号');
-        }
-
-        const assets = Array.isArray(release.assets) ? release.assets : [];
+        const release = await this.fetchLatestReleaseInfo();
+        const latestVer = release.version;
+        const assets = release.assets;
         const hotAsset = selectHotBundleAsset(assets);
         const installerAsset = selectPlatformInstallerAsset(assets, process.platform, process.arch);
 
@@ -334,9 +343,12 @@ export class UpdateService {
         this.stagedHotRecord = null;
 
         const hasNewer = compareVersions(latestVer, this.state.currentVersion) > 0;
+        const hotCompatible =
+          !release.minCoreVersion ||
+          compareVersions(this.state.coreVersion, release.minCoreVersion) >= 0;
         const mode: UpdateMode = !hasNewer
           ? 'none'
-          : hotAsset
+          : hotAsset && hotCompatible
             ? 'hot'
             : installerAsset
               ? 'installer'
@@ -345,7 +357,7 @@ export class UpdateService {
 
         this.logger.info(
           'update',
-          `Checked latest=${latestVer} current=${this.state.currentVersion} mode=${mode} (manual=${manual})`,
+          `Checked latest=${latestVer} current=${this.state.currentVersion} mode=${mode} source=${release.source} (manual=${manual})`,
           Date.now() - started,
         );
 
@@ -353,9 +365,9 @@ export class UpdateService {
           status: hasNewer ? 'available' : 'up-to-date',
           latestVersion: latestVer,
           mode,
-          releaseNotes: String(release.body ?? '').trim(),
-          publishedAt: release.published_at ?? null,
-          releaseUrl: release.html_url || RELEASES_PAGE_URL,
+          releaseNotes: release.releaseNotes,
+          publishedAt: release.publishedAt,
+          releaseUrl: release.releaseUrl || RELEASES_PAGE_URL,
           assetName: chosenAsset?.name ?? null,
           assetSize: chosenAsset?.size ?? null,
           downloadProgress: 0,

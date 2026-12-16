@@ -114,17 +114,17 @@ FinDock 原生适配 **Apple HIG 独立明暗双主题**（浅色 / 深色 / 跟
 
 ---
 
-## 📦 全平台下载（v1.6.0）
+## 📦 全平台下载（v1.6.1）
 
-> 官网直链与 GitHub Releases 同步发布，桌面端内置 **版本热更新**，Android 端提供独立签名 APK 直装（纯本地直连行情源，无需代理服务器）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
+> 官网直链与 GitHub Releases 同步发布，桌面端与 Android 端均内置 **自动新版本检测与弹窗提示**（支持桌面端极速热补丁 / 安装包升级与 Android APK 一键直装覆盖升级）。也可直接前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部构建产物。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.6.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.0/FinDock-1.6.0-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
-| **macOS** | Intel (x64) | [FinDock-1.6.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.0/FinDock-1.6.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.6.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.0/FinDock-Setup-1.6.0.exe) | NSIS 向导安装，支持自定义目录 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.6.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.0/FinDock-Portable-1.6.0.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 通用签名直装版 (APK) | [FinDock-1.6.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.6.0/FinDock-1.6.0-android.apk) | 纯本地直连、全景缩略图滑块、游资机构追踪 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.6.1-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-mac-arm64.dmg) | 推荐 M 系列芯片 Mac |
+| **macOS** | Intel (x64) | [FinDock-1.6.1-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.6.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-Setup-1.6.1.exe) | NSIS 向导安装，支持自定义目录 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.6.1.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-Portable-1.6.1.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 通用签名直装版 (APK) | [FinDock-1.6.1-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-android.apk) | 纯本地直连、新版本自动提示、缩略图滑块与游资追踪 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

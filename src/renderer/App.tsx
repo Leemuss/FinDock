@@ -197,10 +197,11 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.6.0');
+  const [appVersion, setAppVersion] = useState('1.6.1');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const autoPromptedVersionRef = useRef<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [quickLook, setQuickLook] = useState<{
     code: string;
@@ -341,7 +342,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.6.0'),
+        window.finDockApi.getAppVersion().catch(() => '1.6.1'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
         window.finDockApi.getRealtimeStatus().catch(() => null),
@@ -714,15 +715,30 @@ export const App: React.FC = () => {
   const handleDownloadUpdate = async () => {
     const st = await window.finDockApi.downloadUpdate();
     setUpdateState(st);
+    const isMobilePlatform = platform === 'android' || platform === 'ios' || platform === 'web';
     if (st.status === 'ready') {
       showToast(
         'success',
-        st.mode === 'hot' ? '热更新包已校验就绪，点击即可一键生效' : '新版本安装包已下载完成',
+        isMobilePlatform
+          ? '已拉起浏览器下载新版 Android APK，下载完成后点击通知栏即可直接覆盖安装'
+          : st.mode === 'hot'
+            ? '热更新包已校验就绪，点击即可一键生效'
+            : '新版本安装包已下载完成',
       );
     } else if (st.error) {
       showToast('danger', st.error);
     }
   };
+
+  // Auto-open update prompt once per session when an unignored newer release is discovered
+  useEffect(() => {
+    if (!updateState || !updateState.latestVersion) return;
+    if (updateState.status !== 'available' && updateState.status !== 'ready') return;
+    if (settings.ignoredUpdateVersion === updateState.latestVersion) return;
+    if (autoPromptedVersionRef.current === updateState.latestVersion) return;
+    autoPromptedVersionRef.current = updateState.latestVersion;
+    setUpdateModalOpen(true);
+  }, [updateState, settings.ignoredUpdateVersion]);
 
   const handleApplyUpdate = async () => {
     const res = await window.finDockApi.applyUpdate();
@@ -1171,6 +1187,7 @@ export const App: React.FC = () => {
       {updateModalOpen && updateState && (
         <UpdateModal
           state={updateState}
+          platform={platform}
           onClose={() => setUpdateModalOpen(false)}
           onCheck={handleCheckUpdateManual}
           onDownload={handleDownloadUpdate}

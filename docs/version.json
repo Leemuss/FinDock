@@ -1,0 +1,39 @@
+{
+  "version": "1.6.1",
+  "minCoreVersion": "1.6.0",
+  "publishedAt": "2026-12-16T02:20:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.1",
+  "releaseNotes": "### FinDock v1.6.1 更新亮点\n- **全平台自动更新提示增强**：Android 手机端正式接入新版本检测与 APK 一键直装升级；桌面端与手机端首次发现新版本自动弹窗提醒（支持「暂忽略此版本」不重复打扰）。\n- **双源高可用检测**：支持 GitHub Releases API 与官网静态版本清单自动回退，避免 API 限流或波动导致漏检。\n- **完整包含 v1.6.0 全部特性**：安卓搜索彻底修复、K 线底部全景缩略图滑块与物理惯性滑行、「游资与机构席位追踪」独立模块及个股龙虎榜席位透视。",
+  "assets": {
+    "hot": {
+      "name": "findock-hot-bundle-1.6.1.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/findock-hot-bundle-1.6.1.json.gz",
+      "size": 272000
+    },
+    "android": {
+      "name": "FinDock-1.6.1-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-android.apk",
+      "size": 3120000
+    },
+    "winSetup": {
+      "name": "FinDock-Setup-1.6.1.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-Setup-1.6.1.exe",
+      "size": 82700000
+    },
+    "winPortable": {
+      "name": "FinDock-Portable-1.6.1.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-Portable-1.6.1.exe",
+      "size": 82500000
+    },
+    "macArm64": {
+      "name": "FinDock-1.6.1-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-mac-arm64.dmg",
+      "size": 98600000
+    },
+    "macX64": {
+      "name": "FinDock-1.6.1-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.1/FinDock-1.6.1-mac-x64.dmg",
+      "size": 103600000
+    }
+  }
+}

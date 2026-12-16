@@ -9,6 +9,16 @@ import {
   UpdateState,
 } from '../../shared/types';
 import { isMutualFundId } from '../../shared/domain/assetIdentifier';
+import {
+  compareVersions,
+  FINDOCK_LATEST_RELEASE_API,
+  FINDOCK_RELEASES_PAGE_URL,
+  FINDOCK_STATIC_VERSION_URL,
+  NormalizedReleaseInfo,
+  parseGitHubReleasePayload,
+  parseStaticVersionManifest,
+  selectAndroidApkAsset,
+} from '../../shared/domain/versionCheck';
 import { FetchLike, HttpClient } from '../../main/httpClient';
 import { IndexAnalysisService } from '../../main/indexAnalysisService';
 import { MarketDataService } from '../../main/marketDataService';
@@ -19,7 +29,7 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.0';
+const MOBILE_APP_VERSION = '1.6.1';
 
 export function base64ToBytes(b64: string): Uint8Array {
   const cleaned = b64.replace(/\s+/g, '');
@@ -312,16 +322,20 @@ export function installMobileFinDockApi(): void {
     });
   }
 
-  const staticUpdateState: UpdateState = {
-    status: 'up-to-date',
+  // Real Android / Mobile Dual-Source Update Checker (GitHub Releases API -> Static Manifest Fallback)
+  const updateListeners = new Set<(state: UpdateState) => void>();
+  let pendingApkUrl: string | null = null;
+  let updateCheckInFlight: Promise<UpdateState> | null = null;
+  let updateState: UpdateState = {
+    status: 'idle',
     currentVersion: MOBILE_APP_VERSION,
     coreVersion: MOBILE_APP_VERSION,
     hotVersion: null,
-    latestVersion: MOBILE_APP_VERSION,
+    latestVersion: null,
     mode: 'none',
     releaseNotes: '',
     publishedAt: null,
-    releaseUrl: 'https://github.com/Leemuss/FinDock/releases/latest',
+    releaseUrl: FINDOCK_RELEASES_PAGE_URL,
     assetName: null,
     assetSize: null,
     downloadProgress: 0,
@@ -331,6 +345,100 @@ export function installMobileFinDockApi(): void {
     error: null,
     checkedAtUtc: null,
   };
+
+  const emitUpdate = (patch: Partial<UpdateState>): UpdateState => {
+    updateState = { ...updateState, ...patch };
+    const snap = { ...updateState };
+    for (const cb of updateListeners) cb(snap);
+    return snap;
+  };
+
+  const fetchLatestReleaseForMobile = async (): Promise<NormalizedReleaseInfo> => {
+    let apiErr = '';
+    try {
+      const raw = await http.getJson<Record<string, unknown>>(FINDOCK_LATEST_RELEASE_API, {
+        timeoutMs: 8500,
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      const parsed = parseGitHubReleasePayload(raw);
+      if (parsed) return parsed;
+      throw new Error('未解析到有效发布版本号');
+    } catch (err) {
+      apiErr = err instanceof Error ? err.message : String(err);
+      logger.warn('update', `GitHub API failed on mobile, falling back to static manifest: ${apiErr}`);
+    }
+
+    const manifestRaw = await http.getJson<Record<string, unknown>>(FINDOCK_STATIC_VERSION_URL, {
+      timeoutMs: 8500,
+      headers: { Accept: 'application/json' },
+    });
+    const parsedManifest = parseStaticVersionManifest(manifestRaw);
+    if (!parsedManifest) {
+      throw new Error(apiErr || '官网版本清单格式无效');
+    }
+    return parsedManifest;
+  };
+
+  const checkForMobileUpdates = async (manual = false): Promise<UpdateState> => {
+    if (updateCheckInFlight) return updateCheckInFlight;
+    updateCheckInFlight = (async () => {
+      emitUpdate({ status: 'checking', error: null });
+      try {
+        const release = await fetchLatestReleaseForMobile();
+        const apkAsset = selectAndroidApkAsset(release.assets);
+        pendingApkUrl = apkAsset?.browser_download_url ?? release.releaseUrl;
+        const hasNewer = compareVersions(release.version, MOBILE_APP_VERSION) > 0;
+        logger.info(
+          'update',
+          `Mobile checked latest=${release.version} current=${MOBILE_APP_VERSION} source=${release.source}`,
+        );
+        return emitUpdate({
+          status: hasNewer ? 'available' : 'up-to-date',
+          latestVersion: release.version,
+          mode: hasNewer ? (apkAsset ? 'installer' : 'none') : 'none',
+          releaseNotes: release.releaseNotes,
+          publishedAt: release.publishedAt,
+          releaseUrl: release.releaseUrl,
+          assetName: apkAsset?.name ?? null,
+          assetSize: apkAsset?.size ?? null,
+          downloadProgress: 0,
+          downloadedBytes: 0,
+          totalBytes: apkAsset?.size ?? 0,
+          downloadedFilePath: apkAsset?.browser_download_url ?? null,
+          error: null,
+          checkedAtUtc: new Date().toISOString(),
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        logger.warn('update', `Mobile update check failed: ${msg}`);
+        return emitUpdate({
+          status: manual ? 'error' : 'idle',
+          error: manual ? `检查更新失败：${msg}` : null,
+          checkedAtUtc: new Date().toISOString(),
+        });
+      } finally {
+        updateCheckInFlight = null;
+      }
+    })();
+    return updateCheckInFlight;
+  };
+
+  const openApkDownload = (): UpdateState => {
+    const targetUrl = pendingApkUrl || updateState.releaseUrl || FINDOCK_RELEASES_PAGE_URL;
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    return emitUpdate({
+      status: 'ready',
+      downloadProgress: 100,
+      downloadedFilePath: targetUrl,
+      error: null,
+    });
+  };
+
+  if (storage.getSettings().autoCheckUpdate) {
+    window.setTimeout(() => {
+      void checkForMobileUpdates(false);
+    }, 3500);
+  }
 
   const api: FinDockApi = {
     getPlatform: () => Capacitor.getPlatform() as ReturnType<FinDockApi['getPlatform']>,
@@ -415,15 +523,22 @@ export function installMobileFinDockApi(): void {
     searchSecurityAnalysis: (query) => securitySvc.search(query),
     getSecurityHistory: (asset, force = false) => securitySvc.getHistory(asset, force),
 
-    getUpdateState: async () => staticUpdateState,
-    checkForUpdates: async () => ({
-      ...staticUpdateState,
-      lastCheckedAt: new Date().toISOString(),
-    }),
-    downloadUpdate: async () => staticUpdateState,
-    applyUpdate: async () => ({ applied: false, message: '请前往 GitHub Releases 下载最新 Android APK。' }),
-    rollbackHotUpdate: async () => staticUpdateState,
-    onUpdateStateChanged: () => () => {},
+    getUpdateState: async () => ({ ...updateState }),
+    checkForUpdates: (manual = true) => checkForMobileUpdates(Boolean(manual)),
+    downloadUpdate: async () => openApkDownload(),
+    applyUpdate: async () => {
+      const targetUrl = pendingApkUrl || updateState.releaseUrl || FINDOCK_RELEASES_PAGE_URL;
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      return {
+        applied: true,
+        message: '已拉起浏览器下载最新 Android APK，下载完成后点击通知栏即可直接覆盖安装',
+      };
+    },
+    rollbackHotUpdate: async () => ({ ...updateState }),
+    onUpdateStateChanged: (cb) => {
+      updateListeners.add(cb);
+      return () => updateListeners.delete(cb);
+    },
 
     subscribeRealtime: async (params) => {
       if (!params.code || isMutualFundId(params.code)) {

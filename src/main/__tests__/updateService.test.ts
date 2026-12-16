@@ -4,6 +4,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  parseGitHubReleasePayload,
+  parseStaticVersionManifest,
+  selectAndroidApkAsset,
+} from '../../shared/domain/versionCheck';
+import {
   compareVersions,
   computeHotFilesSha256,
   isSafeRelativeBundlePath,
@@ -79,5 +84,33 @@ describe('UpdateService helpers & hot-bundle verification', () => {
     await expect(
       verifyAndExtractHotBundle(Buffer.from(JSON.stringify(bad), 'utf-8'), false, targetDir),
     ).rejects.toThrow('SHA-256');
+  });
+
+  it('parses static docs/version.json manifest and selects Android APK asset accurately', () => {
+    const manifestPath = path.resolve(__dirname, '..', '..', '..', 'docs', 'version.json');
+    const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Record<string, unknown>;
+    const parsed = parseStaticVersionManifest(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(parsed!.source).toBe('static-manifest');
+
+    const apk = selectAndroidApkAsset(parsed!.assets);
+    expect(apk).not.toBeNull();
+    expect(apk!.name).toMatch(/^FinDock-.*-android\.apk$/);
+
+    const hot = selectHotBundleAsset(parsed!.assets);
+    expect(hot).not.toBeNull();
+    expect(hot!.name).toMatch(/^findock-hot-bundle-.*\.json\.gz$/);
+
+    const gh = parseGitHubReleasePayload({
+      tag_name: 'v1.6.1',
+      body: 'Update test',
+      html_url: 'https://github.com/Leemuss/FinDock/releases/tag/v1.6.1',
+      assets: [
+        { name: 'FinDock-1.6.1-android.apk', browser_download_url: 'https://x/a.apk', size: 3100000 },
+      ],
+    });
+    expect(gh?.version).toBe('1.6.1');
+    expect(selectAndroidApkAsset(gh!.assets)?.browser_download_url).toBe('https://x/a.apk');
   });
 });

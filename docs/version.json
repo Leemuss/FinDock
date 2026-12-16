@@ -1,38 +1,38 @@
 {
-  "version": "1.6.3",
+  "version": "1.6.4",
   "minCoreVersion": "1.6.0",
-  "publishedAt": "2026-12-16T06:18:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.3",
-  "releaseNotes": "### FinDock v1.6.3 重点修复与永久签名升级\n- **Android 永久固定签名证书启用**：启用仓库级永久 Release 证书（支持 v1/v2 签名），安装此版本后，未来所有新版本均可直接无损覆盖升级并完整保留自选与持仓数据。\n- **全市场多源图表回退（根治「暂无可用图表数据」）**：新增零 Node 依赖的腾讯 `proxy.finance.qq.com` 与新浪多源 K 线 / 分时 / 五日 / 多年回归历史回退引擎，覆盖 A 股、北交所、ETF、港股、美股（含粉单）及国内外指数。\n- **游资追踪交互与数据补全**：活跃游资与胜率回测列表整行可点击穿透；席位轨迹与高频标的接入三源批量名称补全，彻底解决仅显示代码无中文名称的问题。\n- **多层悬浮窗堆栈导航**：在席位轨迹悬浮窗中点击标的时保留第一层不销毁，第二层个股悬浮窗支持「← 返回上一级」、`Esc`、遮罩点击与 Android 返回键逐层回退。\n- **软件界面精简**：清理客户端内部致谢文案（开源参考说明保留于 GitHub README）。",
+  "publishedAt": "2026-12-16T07:28:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.4",
+  "releaseNotes": "### FinDock v1.6.4 Android 备份真落盘与永久覆盖升级\n- **Android 原生备份真正写入手机公共目录**：新增零依赖原生 `FinDockBackup` 插件，导出 JSON 备份直接保存至 `/storage/emulated/0/Download/FinDock/findock-backup-YYYYMMDD-HHmmss.json`（免权限弹窗、卸载重装不丢失，手机「文件管理 → 下载 → FinDock」立即可见）。\n- **常驻路径展示 + 一键系统分享**：设置页导出后常驻显示完整文件路径，支持「复制路径」与一键「转发 / 分享到微信」，并放开国产 Android ROM 导入选择器 `.json` 文件过滤。\n- **永久固定 Android 签名证书**：采用仓库永久 Release 证书签发；卸载旧随机签名版并安装本版后，未来所有版本均支持无损直接覆盖更新。\n- **完整包含 v1.6.2/v1.6.3 全部增强**：多源高可用图表回退、游资追踪全行点击穿透与三源中文名补全、多层悬浮窗「← 返回上一级」及精简界面。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.6.3.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/findock-hot-bundle-1.6.3.json.gz",
-      "size": 276000
+      "name": "findock-hot-bundle-1.6.4.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/findock-hot-bundle-1.6.4.json.gz",
+      "size": 278000
     },
     "android": {
-      "name": "FinDock-1.6.3-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/FinDock-1.6.3-android.apk",
-      "size": 3120000
+      "name": "FinDock-1.6.4-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-android.apk",
+      "size": 3130000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.6.3.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/FinDock-Setup-1.6.3.exe",
+      "name": "FinDock-Setup-1.6.4.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Setup-1.6.4.exe",
       "size": 82700000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.6.3.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/FinDock-Portable-1.6.3.exe",
+      "name": "FinDock-Portable-1.6.4.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Portable-1.6.4.exe",
       "size": 82500000
     },
     "macArm64": {
-      "name": "FinDock-1.6.3-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/FinDock-1.6.3-mac-arm64.dmg",
+      "name": "FinDock-1.6.4-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-arm64.dmg",
       "size": 98600000
     },
     "macX64": {
-      "name": "FinDock-1.6.3-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.3/FinDock-1.6.3-mac-x64.dmg",
+      "name": "FinDock-1.6.4-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-x64.dmg",
       "size": 103600000
     }
   }

@@ -1,4 +1,4 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
@@ -29,7 +29,27 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.3';
+const MOBILE_APP_VERSION = '1.6.4';
+
+interface FinDockBackupNativePlugin {
+  saveBackupToDownloads(options: {
+    filename: string;
+    content: string;
+  }): Promise<{ saved: boolean; displayPath: string; uri?: string; bytes?: number }>;
+  shareBackupFile(options: {
+    filename: string;
+    content: string;
+  }): Promise<{ shared: boolean; filePath?: string }>;
+}
+
+const FinDockBackupNative = registerPlugin<FinDockBackupNativePlugin>('FinDockBackup');
+
+export function buildTimestampedBackupFilename(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const d = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const t = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `findock-backup-${d}-${t}.json`;
+}
 
 export function base64ToBytes(b64: string): Uint8Array {
   const cleaned = b64.replace(/\s+/g, '');
@@ -190,7 +210,8 @@ function pickBrowserJsonFile(): Promise<string | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.json,application/json';
+    // Broad accept filter prevents OEM Android file pickers from greying out .json files
+    input.accept = '.json,application/json,text/plain,*/*';
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) {
@@ -466,11 +487,27 @@ export function installMobileFinDockApi(): void {
     getDiagnostics: async () => logger.getRecent(),
     clearCache: async () => storage.clearCache(),
     exportBackup: async () => {
-      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-      const filename = `findock-backup-${stamp}.json`;
-      triggerBrowserJsonDownload(filename, storage.buildBackupPayload());
+      const filename = buildTimestampedBackupFilename();
+      const content = JSON.stringify(storage.buildBackupPayload(), null, 2);
+      if (Capacitor.isNativePlatform()) {
+        const res = await FinDockBackupNative.saveBackupToDownloads({ filename, content });
+        logger.info('storage', `Exported Android native backup to ${res.displayPath}`);
+        return { canceled: false, filePath: res.displayPath };
+      }
+      triggerBrowserJsonDownload(filename, JSON.parse(content));
       logger.info('storage', 'Exported FinDock JSON backup');
-      return { canceled: false, filePath: filename };
+      return { canceled: false, filePath: `浏览器下载目录/${filename}` };
+    },
+    shareBackup: async () => {
+      const filename = buildTimestampedBackupFilename();
+      const content = JSON.stringify(storage.buildBackupPayload(), null, 2);
+      if (Capacitor.isNativePlatform()) {
+        const res = await FinDockBackupNative.shareBackupFile({ filename, content });
+        logger.info('storage', 'Shared Android FinDock JSON backup via system sheet');
+        return res;
+      }
+      triggerBrowserJsonDownload(filename, JSON.parse(content));
+      return { shared: true, filePath: `浏览器下载目录/${filename}` };
     },
     importBackup: async () => {
       const content = await pickBrowserJsonFile();

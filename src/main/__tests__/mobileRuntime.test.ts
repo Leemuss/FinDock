@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { computeIndexFingerprint, sha256Hex } from '../../shared/domain/verifiedIndices';
 import {
@@ -10,7 +12,7 @@ import {
   MobileStorageAdapter,
   computeMobileBackupChecksum,
 } from '../../renderer/mobile/mobileStorage';
-import { base64ToBytes } from '../../renderer/mobile/capacitorRuntime';
+import { base64ToBytes, buildTimestampedBackupFilename } from '../../renderer/mobile/capacitorRuntime';
 
 function createMemoryStore(): KeyValueStore {
   const map = new Map<string, string>();
@@ -119,5 +121,30 @@ describe('Mobile Runtime & Zero-Node Core Compatibility', () => {
     await expect(freshAdapter.importBackupJson(JSON.stringify(tampered))).rejects.toThrow(
       /校验和/,
     );
+  });
+
+  it('generates timestamped Android backup filenames and registers FinDockBackup native plugin', () => {
+    const fname = buildTimestampedBackupFilename(new Date(2026, 11, 16, 15, 25, 9));
+    expect(fname).toBe('findock-backup-20261216-152509.json');
+
+    const adapter = new MobileStorageAdapter(createMemoryStore());
+    expect(adapter.dataDir).toContain('/storage/emulated/0/Download/FinDock/');
+
+    const mainAct = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/findock/app/MainActivity.java'),
+      'utf8',
+    );
+    expect(mainAct).toContain('registerPlugin(FinDockBackupPlugin.class)');
+
+    const pluginJava = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'android/app/src/main/java/com/findock/app/FinDockBackupPlugin.java',
+      ),
+      'utf8',
+    );
+    expect(pluginJava).toContain('MediaStore.Downloads.EXTERNAL_CONTENT_URI');
+    expect(pluginJava).toContain('/storage/emulated/0/Download/FinDock/');
+    expect(pluginJava).toContain('FileProvider.getUriForFile');
   });
 });

@@ -158,7 +158,7 @@ function normalizeHoldings(raw: unknown): HoldingRecord[] {
 }
 
 export class MobileStorageAdapter {
-  readonly dataDir = '本机应用沙盒 (LocalStorage)';
+  readonly dataDir = '应用沙盒存储 · 备份导出路径 /storage/emulated/0/Download/FinDock/';
   private readonly store: KeyValueStore;
   private settings: AppSettings;
   private watchlist: string[];

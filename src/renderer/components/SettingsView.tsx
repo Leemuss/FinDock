@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Copy,
   Download,
   FolderInput,
   FolderOpen,
   RefreshCw,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -48,6 +50,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [dataDir, setDataDir] = useState('');
   const [logs, setLogs] = useState<DiagnosticLogEntry[]>([]);
+  const [lastExportedPath, setLastExportedPath] = useState<string | null>(null);
   const isMobileRuntime = ['android', 'ios', 'web'].includes(window.finDockApi.getPlatform());
 
   const loadDiagnostics = async () => {
@@ -67,10 +70,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const res = await window.finDockApi.exportBackup();
       if (!res.canceled && res.filePath) {
-        onToast('success', `备份已导出至 ${res.filePath}`);
+        setLastExportedPath(res.filePath);
+        onToast('success', `备份已保存至 ${res.filePath}`);
       }
     } catch (err) {
       onToast('danger', err instanceof Error ? err.message : '导出备份失败');
+    }
+  };
+
+  const handleShareBackup = async () => {
+    if (!window.finDockApi.shareBackup) return;
+    try {
+      await window.finDockApi.shareBackup();
+    } catch (err) {
+      onToast('danger', err instanceof Error ? err.message : '拉起系统分享失败');
+    }
+  };
+
+  const handleCopyExportPath = async () => {
+    if (!lastExportedPath) return;
+    try {
+      await navigator.clipboard.writeText(lastExportedPath);
+      onToast('info', '已复制备份文件路径');
+    } catch {
+      onToast('info', lastExportedPath);
     }
   };
 
@@ -299,13 +322,73 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="settings-label">用户数据备份（导出 / 导入）</div>
               <div className="settings-desc">
                 支持 FinDock 备份（含 SHA-256 校验）与兼容格式历史 JSON 备份，不含行情缓存与日志
+                {isMobileRuntime ? '；Android 导出直接写入公共「下载 / Download / FinDock」目录，卸载重装不丢失' : ''}
               </div>
+              {lastExportedPath && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '8px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--bg-subtle)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--fall)' }}>
+                    最近导出路径（文件管理器中可直接查看）：
+                  </div>
+                  <div
+                    className="mono"
+                    style={{
+                      fontSize: 11.5,
+                      color: 'var(--text-primary)',
+                      wordBreak: 'break-all',
+                      userSelect: 'text',
+                    }}
+                  >
+                    {lastExportedPath}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => void handleCopyExportPath()}
+                    >
+                      <Copy size={12} />
+                      复制路径
+                    </button>
+                    {isMobileRuntime && window.finDockApi.shareBackup && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        onClick={() => void handleShareBackup()}
+                      >
+                        <Share2 size={12} />
+                        转发 / 分享到微信
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-sm" onClick={() => void handleExport()}>
                 <Download size={13} />
                 导出备份
               </button>
+              {isMobileRuntime && window.finDockApi.shareBackup && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void handleShareBackup()}
+                >
+                  <Share2 size={13} />
+                  分享备份
+                </button>
+              )}
               <button type="button" className="btn btn-sm btn-primary" onClick={() => void handleImportBackup()}>
                 <Upload size={13} />
                 导入备份

@@ -999,6 +999,7 @@ export interface FinDockApi {
   getDiagnostics: () => Promise<DiagnosticLogEntry[]>;
   clearCache: () => Promise<void>;
   exportBackup: () => Promise<{ canceled: boolean; filePath?: string }>;
+  shareBackup?: () => Promise<{ shared: boolean; filePath?: string }>;
   importBackup: () => Promise<{ canceled: boolean; summary?: LegacyImportSummary }>;
   importLegacyDataDir: () => Promise<{ canceled: boolean; summary?: LegacyImportSummary }>;
 

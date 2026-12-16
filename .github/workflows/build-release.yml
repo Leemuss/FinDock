@@ -124,10 +124,10 @@ jobs:
           VERSION_CODE=$(node -p "const p = require('./package.json').version.split('.').map(Number); (p[0]||1)*10000 + (p[1]||0)*100 + (p[2]||0)")
           KS_PATH="/tmp/findock-release.keystore"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
-            KS_PASS="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD_SECRET" | tr -d '\r\n')"
-            KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS_SECRET" | tr -d '\r\n')"
-            KEY_PASS="$(printf '%s' "$ANDROID_KEY_PASSWORD_SECRET" | tr -d '\r\n')"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | sed 's/^ANDROID_KEYSTORE_BASE64=//' | tr -d '\r\n\t ' | base64 -d > "$KS_PATH"
+            KS_PASS="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD_SECRET" | sed 's/^ANDROID_KEYSTORE_PASSWORD=//' | tr -d '\r\n')"
+            KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS_SECRET" | sed 's/^ANDROID_KEY_ALIAS=//' | tr -d '\r\n')"
+            KEY_PASS="$(printf '%s' "$ANDROID_KEY_PASSWORD_SECRET" | sed 's/^ANDROID_KEY_PASSWORD=//' | tr -d '\r\n')"
             echo "Using PERMANENT repository release keystore (alias=$KEY_ALIAS)"
             keytool -list -keystore "$KS_PATH" -alias "$KEY_ALIAS" -storepass "$KS_PASS" | grep -E "Alias|SHA1|SHA256" || true
           else

@@ -124,11 +124,14 @@ jobs:
           VERSION_CODE=$(node -p "const p = require('./package.json').version.split('.').map(Number); (p[0]||1)*10000 + (p[1]||0)*100 + (p[2]||0)")
           KS_PATH="/tmp/findock-release.keystore"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
-            KS_PASS="$ANDROID_KEYSTORE_PASSWORD_SECRET"
-            KEY_ALIAS="$ANDROID_KEY_ALIAS_SECRET"
-            KEY_PASS="$ANDROID_KEY_PASSWORD_SECRET"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KS_PATH"
+            KS_PASS="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD_SECRET" | tr -d '\r\n')"
+            KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS_SECRET" | tr -d '\r\n')"
+            KEY_PASS="$(printf '%s' "$ANDROID_KEY_PASSWORD_SECRET" | tr -d '\r\n')"
+            echo "Using PERMANENT repository release keystore (alias=$KEY_ALIAS)"
+            keytool -list -keystore "$KS_PATH" -alias "$KEY_ALIAS" -storepass "$KS_PASS" | grep -E "Alias|SHA1|SHA256" || true
           else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; falling back to ephemeral key (in-place Android upgrades will fail across releases)."
             KS_PASS="findock-open-release"
             KEY_ALIAS="findock"
             KEY_PASS="findock-open-release"

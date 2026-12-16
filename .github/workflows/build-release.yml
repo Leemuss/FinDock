@@ -137,7 +137,8 @@ jobs:
             KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS_SECRET" | sed 's/^ANDROID_KEY_ALIAS=//' | tr -d '\r\n')"
             KEY_PASS="$(printf '%s' "$ANDROID_KEY_PASSWORD_SECRET" | sed 's/^ANDROID_KEY_PASSWORD=//' | tr -d '\r\n')"
             echo "Using PERMANENT repository release keystore (alias=$KEY_ALIAS)"
-            keytool -list -keystore "$KS_PATH" -alias "$KEY_ALIAS" -storepass "$KS_PASS" | grep -E "Alias|SHA1|SHA256" || true
+            keytool -list -keystore "$KS_PATH" -alias "$KEY_ALIAS" -storepass "$KS_PASS" > /tmp/ks-info.txt
+            grep -E "Alias|SHA1|SHA256" /tmp/ks-info.txt || true
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; falling back to ephemeral key (in-place Android upgrades will fail across releases)."
             KS_PASS="findock-open-release"
@@ -156,7 +157,7 @@ jobs:
           export FINDOCK_VERSION_CODE="$VERSION_CODE"
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace
+          ./gradlew --init-script ci-mirror.init.gradle assembleRelease --no-daemon --stacktrace
           cd ..
           mkdir -p release
           cp android/app/build/outputs/apk/release/app-release.apk "release/FinDock-${VERSION}-android.apk"

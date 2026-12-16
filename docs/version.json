@@ -1,38 +1,38 @@
 {
-  "version": "1.6.4",
+  "version": "1.6.5",
   "minCoreVersion": "1.6.0",
-  "publishedAt": "2026-12-16T07:28:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.4",
-  "releaseNotes": "### FinDock v1.6.4 Android 备份真落盘与永久覆盖升级\n- **Android 原生备份真正写入手机公共目录**：新增零依赖原生 `FinDockBackup` 插件，导出 JSON 备份直接保存至 `/storage/emulated/0/Download/FinDock/findock-backup-YYYYMMDD-HHmmss.json`（免权限弹窗、卸载重装不丢失，手机「文件管理 → 下载 → FinDock」立即可见）。\n- **常驻路径展示 + 一键系统分享**：设置页导出后常驻显示完整文件路径，支持「复制路径」与一键「转发 / 分享到微信」，并放开国产 Android ROM 导入选择器 `.json` 文件过滤。\n- **永久固定 Android 签名证书**：采用仓库永久 Release 证书签发；卸载旧随机签名版并安装本版后，未来所有版本均支持无损直接覆盖更新。\n- **完整包含 v1.6.2/v1.6.3 全部增强**：多源高可用图表回退、游资追踪全行点击穿透与三源中文名补全、多层悬浮窗「← 返回上一级」及精简界面。",
+  "publishedAt": "2026-12-16T08:55:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.5",
+  "releaseNotes": "### FinDock v1.6.5 综合选股小数输入修复与新策略预设\n- **修复选股条件框吞小数点/负号问题**：全部 15 个数值筛选框改为无损字符串草稿输入，自由支持输入小数（如 `0.5`、`1.2`、`3.8`）、负数（如 `-0.5`）及中文全角小数点自动转换，并在 Android 端自动调起小数数字键盘。\n- **新增两套客观多因子参考策略预设**：内置「稳健温和启动」与「波段放量拐点」一键选股模板（共 10 套策略预设，点击即可回显参数并自由微调）。\n- **桌面端热补丁秒级升级 & Android 永久签名覆盖安装**：现有 Windows/macOS `v1.6.0+` 支持热更新秒升；Android `v1.6.3/v1.6.4` 可直接无损覆盖安装。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.6.4.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/findock-hot-bundle-1.6.4.json.gz",
-      "size": 278000
+      "name": "findock-hot-bundle-1.6.5.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/findock-hot-bundle-1.6.5.json.gz",
+      "size": 279000
     },
     "android": {
-      "name": "FinDock-1.6.4-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-android.apk",
+      "name": "FinDock-1.6.5-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-android.apk",
       "size": 3130000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.6.4.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Setup-1.6.4.exe",
+      "name": "FinDock-Setup-1.6.5.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-Setup-1.6.5.exe",
       "size": 82700000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.6.4.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Portable-1.6.4.exe",
+      "name": "FinDock-Portable-1.6.5.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-Portable-1.6.5.exe",
       "size": 82500000
     },
     "macArm64": {
-      "name": "FinDock-1.6.4-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-arm64.dmg",
+      "name": "FinDock-1.6.5-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-mac-arm64.dmg",
       "size": 98600000
     },
     "macX64": {
-      "name": "FinDock-1.6.4-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-x64.dmg",
+      "name": "FinDock-1.6.5-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-mac-x64.dmg",
       "size": 103600000
     }
   }

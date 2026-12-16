@@ -29,7 +29,7 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.4';
+const MOBILE_APP_VERSION = '1.6.5';
 
 interface FinDockBackupNativePlugin {
   saveBackupToDownloads(options: {

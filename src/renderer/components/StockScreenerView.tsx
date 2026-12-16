@@ -44,12 +44,59 @@ interface ScreenerPreset {
   criteria: StockScreenerCriteria;
 }
 
-const PRESETS: ReadonlyArray<ScreenerPreset> = [
+export const SCREENER_PRESETS: ReadonlyArray<ScreenerPreset> = [
   {
     id: 'main-inflow',
     label: '主力抢筹',
     desc: '主力净流入 ≥ 3000万 · 当日收红',
     criteria: { netInflowMinWan: 3000, changeMin: 0, sortBy: 'NET_INFLOW', sortOrder: 'desc' },
+  },
+  {
+    id: 'steady-launch',
+    label: '稳健温和启动',
+    desc: '涨0.5~3.8% · 换手1.5~6% · PE5~28 · PB0.6~3.5 · ROE≥10% · 净利≥10% · 股息≥1.5% · 量比≥1.2 · 主力≥1500万',
+    criteria: {
+      changeMin: 0.5,
+      changeMax: 3.8,
+      turnoverMin: 1.5,
+      turnoverMax: 6,
+      peMin: 5,
+      peMax: 28,
+      pbMin: 0.6,
+      pbMax: 3.5,
+      marketCapMinYi: 80,
+      marketCapMaxYi: 800,
+      volumeRatioMin: 1.2,
+      dividendMin: 1.5,
+      roeMin: 10,
+      profitGrowthMin: 10,
+      netInflowMinWan: 1500,
+      sortBy: 'NET_INFLOW',
+      sortOrder: 'desc',
+    },
+  },
+  {
+    id: 'swing-inflection',
+    label: '波段放量拐点',
+    desc: '涨1.5~5.5% · 换手3~10% · PE8~45 · PB1~5.5 · 市值50~350亿 · 量比≥1.5 · ROE≥8% · 净利≥15% · 主力≥2500万',
+    criteria: {
+      changeMin: 1.5,
+      changeMax: 5.5,
+      turnoverMin: 3,
+      turnoverMax: 10,
+      peMin: 8,
+      peMax: 45,
+      pbMin: 1,
+      pbMax: 5.5,
+      marketCapMinYi: 50,
+      marketCapMaxYi: 350,
+      volumeRatioMin: 1.5,
+      roeMin: 8,
+      profitGrowthMin: 15,
+      netInflowMinWan: 2500,
+      sortBy: 'NET_INFLOW',
+      sortOrder: 'desc',
+    },
   },
   {
     id: 'volume-breakout',
@@ -134,6 +181,8 @@ const PRESETS: ReadonlyArray<ScreenerPreset> = [
   },
 ];
 
+const PRESETS = SCREENER_PRESETS;
+
 const HOT_INDUSTRIES = ['半导体', '通信设备', '银行', '汽车', '电力', '消费电子', '医药生物', '光伏设备'];
 const HOT_CONCEPTS = ['人工智能', '机器人概念', '芯片概念', '华为概念', '新能源车', '低空经济', '储能概念', '算力概念'];
 
@@ -150,15 +199,76 @@ const SORT_OPTIONS: ReadonlyArray<{ key: ScreenerSortField; label: string }> = [
   { key: 'TOTAL_MARKET_CAP', label: '总市值' },
 ];
 
-function parseOptionalNumber(raw: string): number | null {
+const NUMERIC_FIELD_KEYS = [
+  'changeMin',
+  'changeMax',
+  'turnoverMin',
+  'turnoverMax',
+  'peMin',
+  'peMax',
+  'pbMin',
+  'pbMax',
+  'marketCapMinYi',
+  'marketCapMaxYi',
+  'volumeRatioMin',
+  'dividendMin',
+  'roeMin',
+  'profitGrowthMin',
+  'netInflowMinWan',
+] as const;
+
+export type ScreenerNumericFieldKey = (typeof NUMERIC_FIELD_KEYS)[number];
+export type ScreenerNumericDraft = Record<ScreenerNumericFieldKey, string>;
+
+export function sanitizeDecimalInput(raw: string, allowNegative = true): string {
+  const normalized = raw
+    .replace(/[．。]/g, '.')
+    .replace(/[－—–]/g, '-')
+    .replace(/\s+/g, '');
+  let out = '';
+  let hasDot = false;
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i];
+    if (ch >= '0' && ch <= '9') {
+      out += ch;
+    } else if (ch === '.' && !hasDot) {
+      hasDot = true;
+      out += '.';
+    } else if (ch === '-' && allowNegative && out.length === 0) {
+      out += '-';
+    }
+  }
+  return out;
+}
+
+export function parseOptionalNumber(raw: string): number | null {
   const t = raw.trim();
-  if (!t) return null;
+  if (!t || t === '-' || t === '.' || t === '-.') return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
 
 function numToInput(n: number | null | undefined): string {
   return n !== null && n !== undefined && Number.isFinite(n) ? String(n) : '';
+}
+
+export function criteriaToNumericDraft(criteria: StockScreenerCriteria): ScreenerNumericDraft {
+  const out = {} as ScreenerNumericDraft;
+  for (const key of NUMERIC_FIELD_KEYS) {
+    out[key] = numToInput(criteria[key]);
+  }
+  return out;
+}
+
+export function applyNumericDraftToCriteria(
+  base: StockScreenerCriteria,
+  numDraft: ScreenerNumericDraft,
+): StockScreenerCriteria {
+  const next: StockScreenerCriteria = { ...base };
+  for (const key of NUMERIC_FIELD_KEYS) {
+    next[key] = parseOptionalNumber(numDraft[key]);
+  }
+  return next;
 }
 
 export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
@@ -176,6 +286,9 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
     page: 1,
     pageSize: 20,
   });
+  const [numDraft, setNumDraft] = useState<ScreenerNumericDraft>(() =>
+    criteriaToNumericDraft(PRESETS[0].criteria),
+  );
   const [applied, setApplied] = useState<StockScreenerCriteria>({
     ...PRESETS[0].criteria,
     market: 'all',
@@ -185,6 +298,15 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
   });
   const [result, setResult] = useState<DatasetResult<StockScreenerPage> | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const updateNumField = (
+    key: ScreenerNumericFieldKey,
+    raw: string,
+    allowNegative = true,
+  ) => {
+    const cleaned = sanitizeDecimalInput(raw, allowNegative);
+    setNumDraft((prev) => ({ ...prev, [key]: cleaned }));
+  };
 
   const runQuery = useCallback(async (criteria: StockScreenerCriteria, force = false) => {
     setLoading(true);
@@ -212,13 +334,17 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
       pageSize: applied.pageSize ?? 20,
     };
     setDraft(next);
+    setNumDraft(criteriaToNumericDraft(next));
     setApplied(next);
   };
 
   const handleSubmitFilters = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolved = applyNumericDraftToCriteria(draft, numDraft);
     setActivePreset('custom');
-    setApplied({ ...draft, page: 1 });
+    setDraft(resolved);
+    setNumDraft(criteriaToNumericDraft(resolved));
+    setApplied({ ...resolved, page: 1 });
   };
 
   const handleReset = () => {
@@ -366,20 +492,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最小"
-                    value={numToInput(draft.changeMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, changeMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.changeMin}
+                    onChange={(e) => updateNumField('changeMin', e.target.value, true)}
                   />
                   <span>~</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最大"
-                    value={numToInput(draft.changeMax)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, changeMax: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.changeMax}
+                    onChange={(e) => updateNumField('changeMax', e.target.value, true)}
                   />
                 </div>
               </div>
@@ -389,20 +513,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最小"
-                    value={numToInput(draft.turnoverMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, turnoverMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.turnoverMin}
+                    onChange={(e) => updateNumField('turnoverMin', e.target.value, false)}
                   />
                   <span>~</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最大"
-                    value={numToInput(draft.turnoverMax)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, turnoverMax: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.turnoverMax}
+                    onChange={(e) => updateNumField('turnoverMax', e.target.value, false)}
                   />
                 </div>
               </div>
@@ -412,20 +534,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最小"
-                    value={numToInput(draft.peMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, peMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.peMin}
+                    onChange={(e) => updateNumField('peMin', e.target.value, true)}
                   />
                   <span>~</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最大"
-                    value={numToInput(draft.peMax)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, peMax: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.peMax}
+                    onChange={(e) => updateNumField('peMax', e.target.value, true)}
                   />
                 </div>
               </div>
@@ -435,20 +555,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最小"
-                    value={numToInput(draft.pbMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, pbMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.pbMin}
+                    onChange={(e) => updateNumField('pbMin', e.target.value, false)}
                   />
                   <span>~</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最大"
-                    value={numToInput(draft.pbMax)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, pbMax: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.pbMax}
+                    onChange={(e) => updateNumField('pbMax', e.target.value, false)}
                   />
                 </div>
               </div>
@@ -458,26 +576,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最小"
-                    value={numToInput(draft.marketCapMinYi)}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        marketCapMinYi: parseOptionalNumber(e.target.value),
-                      }))
-                    }
+                    value={numDraft.marketCapMinYi}
+                    onChange={(e) => updateNumField('marketCapMinYi', e.target.value, false)}
                   />
                   <span>~</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="最大"
-                    value={numToInput(draft.marketCapMaxYi)}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        marketCapMaxYi: parseOptionalNumber(e.target.value),
-                      }))
-                    }
+                    value={numDraft.marketCapMaxYi}
+                    onChange={(e) => updateNumField('marketCapMaxYi', e.target.value, false)}
                   />
                 </div>
               </div>
@@ -487,23 +597,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="量比"
-                    value={numToInput(draft.volumeRatioMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        volumeRatioMin: parseOptionalNumber(e.target.value),
-                      }))
-                    }
+                    value={numDraft.volumeRatioMin}
+                    onChange={(e) => updateNumField('volumeRatioMin', e.target.value, false)}
                   />
                   <span>/</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="股息%"
-                    value={numToInput(draft.dividendMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, dividendMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.dividendMin}
+                    onChange={(e) => updateNumField('dividendMin', e.target.value, false)}
                   />
                 </div>
               </div>
@@ -513,23 +618,18 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <div className="screener-range">
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="ROE%"
-                    value={numToInput(draft.roeMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, roeMin: parseOptionalNumber(e.target.value) }))
-                    }
+                    value={numDraft.roeMin}
+                    onChange={(e) => updateNumField('roeMin', e.target.value, true)}
                   />
                   <span>/</span>
                   <input
                     className="input input-sm tabular"
+                    inputMode="decimal"
                     placeholder="增速%"
-                    value={numToInput(draft.profitGrowthMin)}
-                    onChange={(e) =>
-                      setDraft((p) => ({
-                        ...p,
-                        profitGrowthMin: parseOptionalNumber(e.target.value),
-                      }))
-                    }
+                    value={numDraft.profitGrowthMin}
+                    onChange={(e) => updateNumField('profitGrowthMin', e.target.value, true)}
                   />
                 </div>
               </div>
@@ -538,14 +638,10 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
                 <label>主力净流入 ≥ (万元)</label>
                 <input
                   className="input input-sm tabular"
+                  inputMode="decimal"
                   placeholder="如 3000"
-                  value={numToInput(draft.netInflowMinWan)}
-                  onChange={(e) =>
-                    setDraft((p) => ({
-                      ...p,
-                      netInflowMinWan: parseOptionalNumber(e.target.value),
-                    }))
-                  }
+                  value={numDraft.netInflowMinWan}
+                  onChange={(e) => updateNumField('netInflowMinWan', e.target.value, true)}
                 />
               </div>
             </div>

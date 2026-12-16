@@ -33,7 +33,7 @@
   &nbsp;·&nbsp;
   <a href="#-功能一览">✨ 功能一览</a>
   &nbsp;·&nbsp;
-  <a href="#-全平台下载v164">📦 全平台下载</a>
+  <a href="#-全平台下载v165">📦 全平台下载</a>
   &nbsp;·&nbsp;
   <a href="#-本地开发与构建">🚀 本地开发</a>
   &nbsp;·&nbsp;
@@ -129,7 +129,7 @@ FinDock（财坞）共包含 **12 大业务模块** 与 **三端原生基础设�
 
 | 模块 | 快捷键 | 功能说明 |
 | :--- | :---: | :--- |
-| **综合选股** | `⌘/Ctrl+5` | 内置 **8 套客观多因子预设**（主力抢筹 / 放量强势 / 高股息红利 / 高成长白马 / 低估蓝筹 / 沪深300主力 / 科创创业活跃 / 全市场成交榜），并支持按市场板块、指数成分、行业/概念、涨跌幅、换手率、量比、PE(TTM)、PB、股息率、ROE、净利增速、总市值与主力净流入自由组合实时筛选。 |
+| **综合选股** | `⌘/Ctrl+5` | 内置 **10 套客观多因子预设**（主力抢筹 / 放量强势 / 高股息红利 / 高成长白马 / 低估蓝筹 / 沪深300主力 / 科创创业活跃 / 全市场成交榜），并支持按市场板块、指数成分、行业/概念、涨跌幅、换手率、量比、PE(TTM)、PB、股息率、ROE、净利增速、总市值与主力净流入自由组合实时筛选。 |
 | **股票每日数据中心** | `⌘/Ctrl+6` | 一站聚合 **7 大每日复盘栏目**：每日股票行情榜、个股主力资金流向、每日涨停复盘池（连板数 / 首封时间 / 封板资金 / 炸板统计）、每日龙虎榜明细、大宗交易、分红配送与每日 ETF 排行；任意行点击弹出 Quick Look 悬浮看盘。 |
 | **游资与机构席位追踪** | `⌘/Ctrl+Y` | 直连交易所公开盘后龙虎榜与营业部统计：<br>• **每日活跃游资榜**：内置知名游资、机构专用、北向通道、量化席位与拉萨散户分类标签图谱及当日扫货标的直达；<br>• **营业部胜率回测**：按近 1 月 / 3 月 / 6 月 / 1 年统计上榜次数及 1/3/5/10 日胜率与平均涨幅；<br>• **机构专用席位追踪**：追踪每日机构净买入排行及后 1/3/5 日表现；<br>• **整行点击轨迹穿透 & 三源中文名补全**：点击任意席位整行弹出近 90 日买卖轨迹抽屉（三源批量补全股票中文简称 + 高频标的聚合），个股详情页同步内置「龙虎榜席位」买五/卖五透视。 |
 
@@ -152,17 +152,17 @@ FinDock（财坞）共包含 **12 大业务模块** 与 **三端原生基础设�
 
 ---
 
-## 📦 全平台下载（v1.6.4）
+## 📦 全平台下载（v1.6.5）
 
 > 官网直链与 GitHub Releases 同步发布，内置自动新版本检测与更新提示。也可前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部历史版本。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.6.4-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
-| **macOS** | Intel (x64) | [FinDock-1.6.4-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.6.4.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Setup-1.6.4.exe) | NSIS 向导安装，支持自定义目录与热补丁更新 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.6.4.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-Portable-1.6.4.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.6.4-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.6.4/FinDock-1.6.4-android.apk) | 纯本地直连、原生下载目录备份、后续直接覆盖升级 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.6.5-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
+| **macOS** | Intel (x64) | [FinDock-1.6.5-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.6.5.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-Setup-1.6.5.exe) | NSIS 向导安装，支持自定义目录与热补丁更新 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.6.5.exe](https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-Portable-1.6.5.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.6.5-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.6.5/FinDock-1.6.5-android.apk) | 纯本地直连、原生下载目录备份、后续直接覆盖升级 |
 
 > **macOS 首次启动提示**：由于开源构建未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

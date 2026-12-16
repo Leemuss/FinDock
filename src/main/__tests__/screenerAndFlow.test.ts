@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyNumericDraftToCriteria,
+  criteriaToNumericDraft,
+  parseOptionalNumber,
+  sanitizeDecimalInput,
+  SCREENER_PRESETS,
+} from '../../renderer/components/StockScreenerView';
+import {
   buildXuanguFilter,
   parseBlockTradeItems,
   parseDailyCapitalFlow,
@@ -205,5 +212,37 @@ describe('Screener, Daily Data & Intraday Order Flow Parsers', () => {
     ]);
     expect(etfs[0].code).toBe('511360');
     expect(etfs[0].price).toBeCloseTo(114.298, 3);
+  });
+
+  it('preserves decimal/negative typing states and ships steady-launch & swing-inflection presets', () => {
+    expect(sanitizeDecimalInput('0.', true)).toBe('0.');
+    expect(sanitizeDecimalInput('0.5', true)).toBe('0.5');
+    expect(sanitizeDecimalInput('-', true)).toBe('-');
+    expect(sanitizeDecimalInput('-0.5', true)).toBe('-0.5');
+    expect(sanitizeDecimalInput('－0。5', true)).toBe('-0.5');
+    expect(sanitizeDecimalInput('1.2.3abc', false)).toBe('1.23');
+    expect(sanitizeDecimalInput('-3.5', false)).toBe('3.5');
+    expect(parseOptionalNumber('0.')).toBe(0);
+    expect(parseOptionalNumber('-')).toBeNull();
+    expect(parseOptionalNumber('-0.5')).toBe(-0.5);
+
+    const steady = SCREENER_PRESETS.find((p) => p.id === 'steady-launch');
+    const swing = SCREENER_PRESETS.find((p) => p.id === 'swing-inflection');
+    expect(steady?.label).toBe('稳健温和启动');
+    expect(swing?.label).toBe('波段放量拐点');
+
+    const numDraft = criteriaToNumericDraft(steady!.criteria);
+    expect(numDraft.changeMin).toBe('0.5');
+    expect(numDraft.changeMax).toBe('3.8');
+    expect(numDraft.pbMin).toBe('0.6');
+    expect(numDraft.volumeRatioMin).toBe('1.2');
+
+    const resolved = applyNumericDraftToCriteria(steady!.criteria, {
+      ...numDraft,
+      changeMin: '-0.5',
+    });
+    expect(resolved.changeMin).toBe(-0.5);
+    expect(buildXuanguFilter(resolved)).toContain('(CHANGE_RATE>=-0.5)(CHANGE_RATE<=3.8)');
+    expect(buildXuanguFilter(swing!.criteria)).toContain('(VOLUME_RATIO>=1.5)');
   });
 });

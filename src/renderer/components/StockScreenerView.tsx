@@ -803,7 +803,7 @@ export const StockScreenerView: React.FC<StockScreenerViewProps> = ({
           }}
         >
           <span className="text-muted tabular" style={{ fontSize: 11.5 }}>
-            第 {currentPage} / {totalPages} 页 · 共 {total} 只 · 选股筛选结构参考开源项目 myhhub/stock，仅供客观条件检索，不构成投资建议
+            第 {currentPage} / {totalPages} 页 · 共 {total} 只 · 仅供客观条件检索，不构成投资建议
           </span>
 
           {totalPages > 1 && (

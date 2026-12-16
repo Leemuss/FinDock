@@ -32,7 +32,14 @@ import {
 
 interface SmartMoneyViewProps {
   amountUnit: AmountUnit;
-  onInspectStock: (code: string, siblingCodes?: string[], contextLabel?: string) => void;
+  hasOverlayAbove?: boolean;
+  onRegisterCloseSheet?: (closeFn: (() => void) | null) => void;
+  onInspectStock: (
+    code: string,
+    siblingCodes?: string[],
+    contextLabel?: string,
+    parentSheet?: { label: string; onCloseParent: () => void },
+  ) => void;
   onToast: (type: 'success' | 'danger' | 'info', text: string) => void;
 }
 
@@ -66,6 +73,8 @@ function fmtWinRate(val: number | null): string {
 
 export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
   amountUnit,
+  hasOverlayAbove = false,
+  onRegisterCloseSheet,
   onInspectStock,
   onToast,
 }) => {
@@ -89,6 +98,24 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
     null,
   );
   const [trailLoading, setTrailLoading] = useState(false);
+
+  // Sync Layer-1 seat sheet with Android back handler & Escape key (only when no Layer-2 sheet is above)
+  useEffect(() => {
+    onRegisterCloseSheet?.(selectedSeat ? () => setSelectedSeat(null) : null);
+    return () => onRegisterCloseSheet?.(null);
+  }, [selectedSeat, onRegisterCloseSheet]);
+
+  useEffect(() => {
+    if (!selectedSeat || hasOverlayAbove) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelectedSeat(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedSeat, hasOverlayAbove]);
 
   const loadTabData = useCallback(
     async (force = false) => {
@@ -410,7 +437,11 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                     const catMeta = SEAT_CATEGORY_META[item.tag.category];
                     const rowSiblings = item.boughtStocks.map((s) => s.code);
                     return (
-                      <tr key={`${item.deptCode}-${idx}`}>
+                      <tr
+                        key={`${item.deptCode}-${idx}`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => void openSeatTrail(item.deptCode, item.deptName)}
+                      >
                         <td className="text-center tabular text-muted">{(page - 1) * 25 + idx + 1}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -451,13 +482,14 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                                   key={s.code}
                                   type="button"
                                   className="seat-stock-chip"
-                                  onClick={() =>
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     onInspectStock(
                                       s.code,
                                       rowSiblings,
                                       `${item.tag.isKnown ? item.tag.label : shortenSeatName(item.deptName)} 当日扫货`,
-                                    )
-                                  }
+                                    );
+                                  }}
                                 >
                                   {s.name}
                                 </button>
@@ -474,7 +506,10 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => void openSeatTrail(item.deptCode, item.deptName)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openSeatTrail(item.deptCode, item.deptName);
+                            }}
                           >
                             轨迹穿透
                           </button>
@@ -511,7 +546,11 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                   {(rankRes?.data.items ?? []).map((item, idx) => {
                     const catMeta = SEAT_CATEGORY_META[item.tag.category];
                     return (
-                      <tr key={`${item.deptCode}-${idx}`}>
+                      <tr
+                        key={`${item.deptCode}-${idx}`}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => void openSeatTrail(item.deptCode, item.deptName)}
+                      >
                         <td className="text-center tabular text-muted">{(page - 1) * 25 + idx + 1}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -541,7 +580,10 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-sm"
-                            onClick={() => void openSeatTrail(item.deptCode, item.deptName)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openSeatTrail(item.deptCode, item.deptName);
+                            }}
                           >
                             轨迹穿透
                           </button>
@@ -761,11 +803,17 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                             type="button"
                             className="seat-stock-chip"
                             onClick={() => {
-                              setSelectedSeat(null);
+                              const seatTitle = seatTrailRes.data.tag.isKnown
+                                ? seatTrailRes.data.tag.label
+                                : shortenSeatName(selectedSeat.deptName);
                               onInspectStock(
                                 st.code,
                                 trailSiblings,
-                                `${seatTrailRes.data.tag.isKnown ? seatTrailRes.data.tag.label : shortenSeatName(selectedSeat.deptName)} 历史轨迹`,
+                                `${seatTitle} 历史轨迹`,
+                                {
+                                  label: `${seatTitle} 轨迹`,
+                                  onCloseParent: () => setSelectedSeat(null),
+                                },
                               );
                             }}
                           >
@@ -796,18 +844,26 @@ export const SmartMoneyView: React.FC<SmartMoneyViewProps> = ({
                             key={`${rec.tradeDate}-${rec.code}-${i}`}
                             style={{ cursor: 'pointer' }}
                             onClick={() => {
-                              setSelectedSeat(null);
+                              const seatTitle = seatTrailRes.data.tag.isKnown
+                                ? seatTrailRes.data.tag.label
+                                : shortenSeatName(selectedSeat.deptName);
                               onInspectStock(
                                 rec.code,
                                 trailSiblings,
-                                `${seatTrailRes.data.tag.isKnown ? seatTrailRes.data.tag.label : shortenSeatName(selectedSeat.deptName)} 历史轨迹`,
+                                `${seatTitle} 历史轨迹`,
+                                {
+                                  label: `${seatTitle} 轨迹`,
+                                  onCloseParent: () => setSelectedSeat(null),
+                                },
                               );
                             }}
                           >
                             <td className="mono text-secondary">{rec.tradeDate}</td>
                             <td>
                               <div style={{ fontWeight: 650, color: 'var(--accent)' }}>{rec.name}</div>
-                              <div className="mono text-muted" style={{ fontSize: 10.5 }}>{rec.code}</div>
+                              {rec.name !== rec.code && (
+                                <div className="mono text-muted" style={{ fontSize: 10.5 }}>{rec.code}</div>
+                              )}
                             </td>
                             <td className="text-right tabular">{formatPrice(rec.closePrice)}</td>
                             <td className={`text-right tabular ${changeClass(rec.changePercent)}`}>

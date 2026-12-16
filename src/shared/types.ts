@@ -459,7 +459,7 @@ export interface SecurityAnalysisSearch {
 
 export interface SecurityAnalysisSnapshot {
   key: string;
-  source: 'eastmoney.qfq' | 'eastmoney.unit-nav';
+  source: 'eastmoney.qfq' | 'eastmoney.unit-nav' | 'tencent.qfq' | 'sina.daily';
   observedAtUtc: string;
   requestedFrom: string;
   dataThrough: string;

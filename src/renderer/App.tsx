@@ -128,7 +128,7 @@ const NAV_ITEMS: ReadonlyArray<{
   {
     key: 'screener',
     label: '综合选股',
-    subtitle: '多维基本面、行情与主力资金实时条件组合选股（参考 myhhub/stock）',
+    subtitle: '多维基本面、行情与主力资金实时条件组合选股',
     section: 'screener',
     shortcut: '5',
     icon: Filter,
@@ -184,7 +184,7 @@ const NAV_ITEMS: ReadonlyArray<{
   {
     key: 'settings',
     label: '应用设置',
-    subtitle: '外观密度、实时推送、数据备份、热更新与开源致谢',
+    subtitle: '外观密度、实时推送、数据备份与版本更新',
     section: 'portfolio',
     shortcut: ',',
     icon: Settings,
@@ -197,17 +197,23 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.6.1');
+  const [appVersion, setAppVersion] = useState('1.6.2');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const autoPromptedVersionRef = useRef<string | null>(null);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
-  const [quickLook, setQuickLook] = useState<{
-    code: string;
-    siblingCodes?: string[];
-    contextLabel?: string;
-  } | null>(null);
+  const [quickLookStack, setQuickLookStack] = useState<
+    Array<{
+      code: string;
+      siblingCodes?: string[];
+      contextLabel?: string;
+      parentSheetLabel?: string;
+      onCloseParentSheet?: () => void;
+    }>
+  >([]);
+  const quickLook = quickLookStack[quickLookStack.length - 1] ?? null;
+  const closeChildSheetRef = useRef<(() => void) | null>(null);
   const [streamStatus, setStreamStatus] = useState<RealtimeStreamStatus | null>(null);
   const [streamIntraday, setStreamIntraday] = useState<RealtimeIntradayTick | null>(null);
   const [quickLookPeriod, setQuickLookPeriod] = useState<ChartPeriodKey>('day');
@@ -552,8 +558,12 @@ export const App: React.FC = () => {
         setMobileMoreOpen(false);
         return true;
       }
-      if (quickLook) {
-        setQuickLook(null);
+      if (quickLookStack.length > 0) {
+        setQuickLookStack((prev) => prev.slice(0, -1));
+        return true;
+      }
+      if (closeChildSheetRef.current) {
+        closeChildSheetRef.current();
         return true;
       }
       if (updateModalOpen) {
@@ -574,7 +584,7 @@ export const App: React.FC = () => {
       }
       return false;
     });
-  }, [mobileMoreOpen, quickLook, updateModalOpen, activeFundDetailId, activeSector, page]);
+  }, [mobileMoreOpen, quickLookStack.length, updateModalOpen, activeFundDetailId, activeSector, page]);
 
   // Desktop keyboard shortcuts (Cmd/Ctrl+1..9, 0, ,, R)
   useEffect(() => {
@@ -641,7 +651,8 @@ export const App: React.FC = () => {
     if (page === 'holdings' && contentScrollRef.current) {
       holdingsScrollTopRef.current = contentScrollRef.current.scrollTop;
     }
-    setQuickLook(null);
+    setQuickLookStack([]);
+    closeChildSheetRef.current?.();
     setActiveFundDetailId(fundId);
     setPage('holdings');
     requestAnimationFrame(() => {
@@ -665,13 +676,37 @@ export const App: React.FC = () => {
     identifier: string,
     siblingCodes?: string[],
     contextLabel?: string,
+    parentSheet?: { label: string; onCloseParent: () => void },
   ) => {
     if (isMutualFundId(identifier)) {
       handleOpenFundDetail(identifier);
       return;
     }
-    setQuickLook({ code: identifier, siblingCodes, contextLabel });
+    setQuickLookStack((prev) => {
+      const top = prev[prev.length - 1];
+      if (top && top.code === identifier) return prev;
+      return [
+        ...prev,
+        {
+          code: identifier,
+          siblingCodes,
+          contextLabel,
+          parentSheetLabel: parentSheet?.label,
+          onCloseParentSheet: parentSheet?.onCloseParent,
+        },
+      ];
+    });
     void refreshQuotes([identifier], false);
+  };
+
+  const handleQuickLookBack = () => {
+    setQuickLookStack((prev) => prev.slice(0, -1));
+  };
+
+  const handleQuickLookCloseAll = () => {
+    const parentClose = quickLook?.onCloseParentSheet;
+    setQuickLookStack([]);
+    parentClose?.();
   };
 
   const handleInspectHoldingAsset = (identifier: string) => {
@@ -1058,6 +1093,10 @@ export const App: React.FC = () => {
           {page === 'smart-money' && (
             <SmartMoneyView
               amountUnit={settings.amountUnit}
+              hasOverlayAbove={Boolean(quickLook)}
+              onRegisterCloseSheet={(fn) => {
+                closeChildSheetRef.current = fn;
+              }}
               onInspectStock={handleOpenQuickLook}
               onToast={showToast}
             />
@@ -1164,12 +1203,28 @@ export const App: React.FC = () => {
           quote={quotes[quickLook.code]}
           inWatchlist={watchlist.includes(quickLook.code)}
           onChangeCode={(nextCode) => {
-            setQuickLook((prev) => (prev ? { ...prev, code: nextCode } : null));
+            setQuickLookStack((prev) =>
+              prev.length === 0
+                ? prev
+                : [...prev.slice(0, -1), { ...prev[prev.length - 1], code: nextCode }],
+            );
             void refreshQuotes([nextCode], false);
           }}
           onAddWatchlist={handleAddWatchlistFromGlobal}
           onRefreshQuote={(c) => refreshQuotes([c], true)}
-          onClose={() => setQuickLook(null)}
+          onBack={
+            quickLookStack.length > 1 || Boolean(quickLook.parentSheetLabel)
+              ? handleQuickLookBack
+              : undefined
+          }
+          backLabel={
+            quickLookStack.length > 1
+              ? quotes[quickLookStack[quickLookStack.length - 2].code]?.name ||
+                quickLookStack[quickLookStack.length - 2].code
+              : quickLook.parentSheetLabel
+          }
+          onClose={handleQuickLookCloseAll}
+          zIndex={quickLook.parentSheetLabel || quickLookStack.length > 1 ? 58 : 55}
           adjust={settings.chartAdjust}
           onAdjustChange={(adj) => void updateSettings({ chartAdjust: adj })}
           subIndicator={settings.chartSubIndicator}

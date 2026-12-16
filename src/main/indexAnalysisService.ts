@@ -7,6 +7,14 @@ import {
   IndexVerification,
 } from '../shared/types';
 import {
+  buildTwoYearDateChunks,
+  parseSinaUsKline,
+  parseTencentFqKline,
+  TENCENT_IFZQ_BASE,
+  toSinaUsSymbol,
+  toTencentChartTarget,
+} from '../shared/domain/chartFallbacks';
+import {
   dayOfWeekIso,
   getChinaTodayIso,
   normalizeIndexSeries,
@@ -270,23 +278,40 @@ export class IndexAnalysisService {
         `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${route.market}.${route.code}` +
         `&klt=101&fqt=0&beg=${formatCompactDate(fromIso)}&end=${formatCompactDate(toIso)}&lmt=10000` +
         '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57';
-      let json: Record<string, unknown> | null = null;
+      let parsedSnapshot: IndexSeriesSnapshot | null = null;
       let lastErr: unknown;
       for (const variant of buildEastMoneyHostVariants(baseUrl)) {
         try {
-          json = await this.http.getJson<Record<string, unknown>>(variant, {
+          const json = await this.http.getJson<Record<string, unknown>>(variant, {
             referer: 'https://quote.eastmoney.com/',
-            timeoutMs: 12_000,
+            timeoutMs: 6500,
           });
+          parsedSnapshot = parseEastMoneyIndexHistory(
+            json,
+            instrument,
+            fromIso,
+            toIso,
+            observedAtUtc,
+          );
           break;
         } catch (err) {
           lastErr = err;
         }
       }
-      if (!json) {
-        throw lastErr instanceof Error ? lastErr : new Error('EastMoney index history failed');
+      if (parsedSnapshot) {
+        snapshot = parsedSnapshot;
+      } else {
+        const fallback = await this.fetchIndexHistoryFallback(
+          instrument,
+          fromIso,
+          toIso,
+          observedAtUtc,
+        );
+        if (!fallback) {
+          throw lastErr instanceof Error ? lastErr : new Error('EastMoney index history failed');
+        }
+        snapshot = fallback;
       }
-      snapshot = parseEastMoneyIndexHistory(json, instrument, fromIso, toIso, observedAtUtc);
     }
 
     const calendarSnapshot = await calendarPromise;
@@ -299,6 +324,107 @@ export class IndexAnalysisService {
     }
 
     return snapshot;
+  }
+
+  private async fetchIndexHistoryFallback(
+    instrument: IndexInstrumentDefinition,
+    fromIso: string,
+    toIso: string,
+    observedAtUtc: string,
+  ): Promise<IndexSeriesSnapshot | null> {
+    const route = instrument.historyRoute;
+    if (!route) return null;
+    const indexId = `index:${route.market}.${route.code}`;
+    const todayChina = getChinaTodayIso(new Date(observedAtUtc));
+    const shanghaiHour = new Date(Date.parse(observedAtUtc) + 8 * 3600_000).getUTCHours();
+
+    const rawPoints: IndexSeriesPoint[] = [];
+    let source = 'tencent.daily';
+
+    // 1. Sina US daily covers 20+ years in one shot for DJI / SPX / IXIC / NDX
+    const sinaUs = toSinaUsSymbol(indexId);
+    if (sinaUs) {
+      try {
+        const url =
+          'https://stock.finance.sina.com.cn/usstock/api/jsonp_v2.php/var/US_MinKService.getDailyK' +
+          `?symbol=${encodeURIComponent(sinaUs)}&___qn=3`;
+        const raw = await this.http.getJson<unknown>(url, {
+          referer: 'https://finance.sina.com.cn/',
+          timeoutMs: 8500,
+        });
+        const candles = parseSinaUsKline(raw);
+        for (const c of candles) {
+          const date = c.time.slice(0, 10);
+          if (date < fromIso || date > toIso) continue;
+          rawPoints.push({
+            date,
+            close: c.close,
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            volume: c.volume,
+            amount: null,
+          });
+        }
+        if (rawPoints.length > 0) source = 'sina.daily';
+      } catch {
+        // Fall through to Tencent chunks
+      }
+    }
+
+    // 2. Tencent date-chunked daily history (CN / HK / US indices)
+    if (rawPoints.length === 0) {
+      const target = toTencentChartTarget(indexId);
+      const chunks = buildTwoYearDateChunks(fromIso, toIso);
+      for (const sym of target.symbols) {
+        const chunkResults = await Promise.all(
+          chunks.map(async (chunk) => {
+            try {
+              const url =
+                `${TENCENT_IFZQ_BASE}/newfqkline/get?param=` +
+                `${encodeURIComponent(sym)},day,${chunk.start},${chunk.end},640,`;
+              const doc = await this.http.getJson<Record<string, unknown>>(url, {
+                referer: 'https://gu.qq.com/',
+                timeoutMs: 7000,
+              });
+              return parseTencentFqKline(doc, sym, 'day', 'none');
+            } catch {
+              return [];
+            }
+          }),
+        );
+        for (const list of chunkResults) {
+          for (const c of list) {
+            const date = c.time.slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < fromIso || date > toIso) continue;
+            rawPoints.push({
+              date,
+              close: c.close,
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              volume: c.volume,
+              amount: c.amount > 0 ? c.amount : null,
+              isPartial: date === todayChina && shanghaiHour < 15,
+            });
+          }
+        }
+        if (rawPoints.length > 0) break;
+      }
+    }
+
+    if (rawPoints.length === 0) return null;
+    const normalized = normalizeIndexSeries(rawPoints);
+    if (normalized.points.length === 0) return null;
+    return {
+      instrumentId: instrument.id,
+      points: normalized.points,
+      source,
+      observedAtUtc,
+      dataThrough: normalized.points[normalized.points.length - 1].date,
+      schemaVersion: 1,
+      isCalendarVerified: true,
+    };
   }
 
   async searchCandidates(query: string): Promise<IndexCandidate[]> {

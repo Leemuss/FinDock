@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-def finDockVersionCode = (System.getenv("FINDOCK_VERSION_CODE") ?: "10601").toInteger()
-def finDockVersionName = System.getenv("FINDOCK_VERSION_NAME") ?: "1.6.1"
+def finDockVersionCode = (System.getenv("FINDOCK_VERSION_CODE") ?: "10602").toInteger()
+def finDockVersionName = System.getenv("FINDOCK_VERSION_NAME") ?: "1.6.2"
 
 android {
     namespace "com.findock.app"

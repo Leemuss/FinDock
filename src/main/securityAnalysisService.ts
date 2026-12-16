@@ -8,6 +8,16 @@ import {
   SecurityAnalysisSnapshot,
 } from '../shared/types';
 import {
+  buildTwoYearDateChunks,
+  parseSinaCnKline,
+  parseSinaUsKline,
+  parseTencentFqKline,
+  TENCENT_IFZQ_BASE,
+  toSinaCnSymbol,
+  toSinaUsSymbol,
+  toTencentChartTarget,
+} from '../shared/domain/chartFallbacks';
+import {
   addDaysIso,
   addYearsIso,
   getChinaTodayIso,
@@ -420,23 +430,34 @@ export class SecurityAnalysisService {
             `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${asset.quoteId}` +
             `&klt=101&fqt=1&lmt=${MAX_POINTS}&beg=${fromIso.replace(/-/g, '')}&end=${throughIso.replace(/-/g, '')}` +
             '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57';
-          let json: Record<string, unknown> | null = null;
+          let parsedSnapshot: SecurityAnalysisSnapshot | null = null;
           let lastErr: unknown;
           for (const variant of buildEastMoneyHostVariants(baseUrl)) {
             try {
-              json = await this.http.getJson<Record<string, unknown>>(variant, {
+              const json = await this.http.getJson<Record<string, unknown>>(variant, {
                 referer: 'https://quote.eastmoney.com/',
-                timeoutMs: 8000,
+                timeoutMs: 6000,
               });
+              parsedSnapshot = parseSecurityPrices(json, asset, observedAtUtc, fromIso);
               break;
             } catch (err) {
               lastErr = err;
             }
           }
-          if (!json) {
-            throw lastErr instanceof Error ? lastErr : new Error('All adjusted history nodes unavailable');
+          if (parsedSnapshot) {
+            snapshot = parsedSnapshot;
+          } else {
+            const fallback = await this.fetchSecurityHistoryFallback(
+              asset,
+              fromIso,
+              throughIso,
+              observedAtUtc,
+            );
+            if (!fallback) {
+              throw lastErr instanceof Error ? lastErr : new Error('All adjusted history nodes unavailable');
+            }
+            snapshot = fallback;
           }
-          snapshot = parseSecurityPrices(json, asset, observedAtUtc, fromIso);
         }
 
         await this.storage.writeSecurityAnalysisCache(snapshot);
@@ -469,5 +490,131 @@ export class SecurityAnalysisService {
         };
       }
     });
+  }
+
+  private async fetchSecurityHistoryFallback(
+    asset: SecurityAnalysisAsset,
+    fromIso: string,
+    throughIso: string,
+    observedAtUtc: string,
+  ): Promise<SecurityAnalysisSnapshot | null> {
+    const identifier =
+      asset.market === 'Shanghai' || asset.market === 'Shenzhen' || asset.market === 'Beijing'
+        ? asset.code
+        : `global:${asset.quoteId}`;
+    const todayIso = getChinaTodayIso(new Date(observedAtUtc));
+    const points: IndexSeriesPoint[] = [];
+    let source: SecurityAnalysisSnapshot['source'] = 'tencent.qfq';
+
+    // 1. Tencent forward-adjusted daily chunks (A-share, ETF, HK, US)
+    const target = toTencentChartTarget(identifier);
+    const chunks = buildTwoYearDateChunks(fromIso, throughIso);
+    for (const sym of target.symbols) {
+      const lists = await Promise.all(
+        chunks.map(async (chunk) => {
+          try {
+            const url =
+              `${TENCENT_IFZQ_BASE}/newfqkline/get?param=` +
+              `${encodeURIComponent(sym)},day,${chunk.start},${chunk.end},640,qfq`;
+            const doc = await this.http.getJson<Record<string, unknown>>(url, {
+              referer: 'https://gu.qq.com/',
+              timeoutMs: 6500,
+            });
+            return parseTencentFqKline(doc, sym, 'day', 'qfq');
+          } catch {
+            return [];
+          }
+        }),
+      );
+      for (const list of lists) {
+        for (const c of list) {
+          const date = c.time.slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < fromIso || date >= todayIso) continue;
+          points.push({
+            date,
+            close: c.close,
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            volume: c.volume,
+            amount: c.amount > 0 ? c.amount : null,
+          });
+        }
+      }
+      if (points.length > 0) break;
+    }
+
+    // 2. Sina US daily fallback (covers US OTC pink sheets such as LKNCY where Tencent may return < 10 bars)
+    if (points.length < 10) {
+      const sinaUs = toSinaUsSymbol(identifier);
+      if (sinaUs) {
+        try {
+          const url =
+            'https://stock.finance.sina.com.cn/usstock/api/jsonp_v2.php/var/US_MinKService.getDailyK' +
+            `?symbol=${encodeURIComponent(sinaUs)}&___qn=3`;
+          const raw = await this.http.getJson<unknown>(url, {
+            referer: 'https://finance.sina.com.cn/',
+            timeoutMs: 8000,
+          });
+          const sinaPoints: IndexSeriesPoint[] = [];
+          for (const c of parseSinaUsKline(raw)) {
+            const date = c.time.slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < fromIso || date >= todayIso) continue;
+            sinaPoints.push({
+              date,
+              close: c.close,
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              volume: c.volume,
+              amount: null,
+            });
+          }
+          if (sinaPoints.length > points.length) {
+            points.length = 0;
+            points.push(...sinaPoints);
+            source = 'sina.daily';
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    // 3. Sina CN daily fallback (Beijing Stock Exchange / A-shares)
+    if (points.length === 0) {
+      const sinaCn = toSinaCnSymbol(identifier);
+      if (sinaCn) {
+        try {
+          const url =
+            'https://quotes.sina.cn/cn/api/jsonp_v2.php/var/CN_MarketDataService.getKLineData' +
+            `?symbol=${encodeURIComponent(sinaCn)}&scale=240&ma=no&datalen=1023`;
+          const raw = await this.http.getJson<unknown>(url, {
+            referer: 'https://finance.sina.com.cn/',
+            timeoutMs: 7000,
+          });
+          for (const c of parseSinaCnKline(raw)) {
+            const date = c.time.slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < fromIso || date >= todayIso) continue;
+            points.push({
+              date,
+              close: c.close,
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              volume: c.volume,
+              amount: null,
+            });
+          }
+          if (points.length > 0) source = 'sina.daily';
+        } catch {
+          // Ignore
+        }
+      }
+    }
+
+    if (points.length === 0) return null;
+    const snap = completeSecuritySnapshot(asset, observedAtUtc, fromIso, points);
+    return { ...snap, source };
   }
 }

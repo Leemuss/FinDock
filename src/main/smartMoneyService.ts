@@ -18,7 +18,8 @@ import {
   classifyTradingSeat,
   parseBoughtStocksList,
 } from '../shared/domain/hotMoneySeats';
-import { HttpClient } from './httpClient';
+import { toTencentSymbol } from '../shared/domain/assetIdentifier';
+import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
 import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
 
@@ -71,6 +72,7 @@ function ashareSecId(code: string): string {
 export class SmartMoneyService {
   private readonly singleFlight = new SingleFlight();
   private readonly cache = new Map<string, CacheEntry<unknown>>();
+  private readonly stockNameCache = new Map<string, string>();
 
   constructor(
     private readonly http: HttpClient,
@@ -142,29 +144,99 @@ export class SmartMoneyService {
   }
 
   /**
-   * Batch resolve A-share stock names for historical seat trade rows that omit SECURITY_NAME_ABBR.
+   * Multi-source batch resolver for A-share stock names (Tencent qt -> EastMoney ulist -> Sina hq)
+   * so seat trail records and high-frequency chips always show real Chinese names instead of raw codes.
    */
   private async resolveStockNames(codes: string[]): Promise<Map<string, string>> {
-    const unique = Array.from(new Set(codes.filter((c) => /^\d{6}$/.test(c)))).slice(0, 60);
+    const unique = Array.from(new Set(codes.filter((c) => /^\d{6}$/.test(c)))).slice(0, 80);
     const map = new Map<string, string>();
-    if (unique.length === 0) return map;
-    try {
-      const secids = unique.map(ashareSecId).join(',');
-      const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secids}&fields=f12,f14`;
-      const doc = await this.http.getJson<Record<string, unknown>>(url, {
-        referer: 'https://quote.eastmoney.com/',
-        timeoutMs: 6500,
-      });
-      const diff = (doc.data as Record<string, unknown> | undefined)?.diff;
-      const rows = Array.isArray(diff) ? diff : diff && typeof diff === 'object' ? Object.values(diff) : [];
-      for (const row of rows as Record<string, unknown>[]) {
-        const c = str(row.f12);
-        const n = str(row.f14);
-        if (c && n) map.set(c, n);
-      }
-    } catch {
-      // Name resolution is best-effort
+    const missing: string[] = [];
+    for (const c of unique) {
+      const hit = this.stockNameCache.get(c);
+      if (hit) map.set(c, hit);
+      else missing.push(c);
     }
+    if (missing.length === 0) return map;
+
+    // Tier 1: Tencent qt.gtimg.cn batch (fast, supports sh/sz/bj, no rate-limit issues)
+    for (let i = 0; i < missing.length; i += 40) {
+      const batch = missing.slice(i, i + 40);
+      try {
+        const syms = batch.map((c) => toTencentSymbol(c)).join(',');
+        const raw = await this.http.getText(`https://qt.gtimg.cn/q=${syms}`, {
+          encoding: 'gbk',
+          referer: 'https://gu.qq.com/',
+          timeoutMs: 5500,
+        });
+        for (const line of raw.split(';')) {
+          const match = line.match(/v_[a-z]+(\d{6})="([^"]+)"/i);
+          if (!match) continue;
+          const code = match[1];
+          const fields = match[2].split('~');
+          const name = (fields[1] ?? '').trim();
+          if (code && name && name !== code) {
+            map.set(code, name);
+            this.stockNameCache.set(code, name);
+          }
+        }
+      } catch {
+        // Fall through to Tier 2
+      }
+    }
+
+    // Tier 2: EastMoney ulist.np with sharded host variants
+    let stillMissing = missing.filter((c) => !map.has(c));
+    if (stillMissing.length > 0) {
+      const secids = stillMissing.map(ashareSecId).join(',');
+      const baseUrl = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&secids=${secids}&fields=f12,f14`;
+      for (const candidate of buildEastMoneyHostVariants(baseUrl)) {
+        try {
+          const doc = await this.http.getJson<Record<string, unknown>>(candidate, {
+            referer: 'https://quote.eastmoney.com/',
+            timeoutMs: 5500,
+          });
+          const diff = (doc.data as Record<string, unknown> | undefined)?.diff;
+          const rows = Array.isArray(diff) ? diff : diff && typeof diff === 'object' ? Object.values(diff) : [];
+          for (const row of rows as Record<string, unknown>[]) {
+            const c = str(row.f12);
+            const n = str(row.f14);
+            if (c && n && n !== c) {
+              map.set(c, n);
+              this.stockNameCache.set(c, n);
+            }
+          }
+          break;
+        } catch {
+          // Try next host variant
+        }
+      }
+    }
+
+    // Tier 3: Sina hq.sinajs.cn fallback
+    stillMissing = missing.filter((c) => !map.has(c));
+    if (stillMissing.length > 0) {
+      try {
+        const syms = stillMissing.map((c) => toTencentSymbol(c)).join(',');
+        const raw = await this.http.getText(`https://hq.sinajs.cn/list=${syms}`, {
+          encoding: 'gbk',
+          referer: 'https://finance.sina.com.cn/',
+          timeoutMs: 5500,
+        });
+        for (const line of raw.split('\n')) {
+          const match = line.match(/hq_str_[a-z]+(\d{6})="([^"]+)"/i);
+          if (!match) continue;
+          const code = match[1];
+          const name = (match[2].split(',')[0] ?? '').trim();
+          if (code && name && name !== code) {
+            map.set(code, name);
+            this.stockNameCache.set(code, name);
+          }
+        }
+      } catch {
+        // Best effort exhausted
+      }
+    }
+
     return map;
   }
 
@@ -216,6 +288,12 @@ export class SmartMoneyService {
           const sameDayRows = rows.filter((r) => dateOnly(r.ONLIST_DATE) === latestDate);
           const mapped: ActiveHotMoneySeat[] = sameDayRows.map((r) => {
             const deptName = str(r.OPERATEDEPT_NAME) || str(r.ORG_NAME_ABBR);
+            const boughtStocks = parseBoughtStocksList(str(r.BUY_STOCK), str(r.SECURITY_NAME_ABBR));
+            for (const s of boughtStocks) {
+              if (s.code && s.name && s.name !== s.code) {
+                this.stockNameCache.set(s.code, s.name);
+              }
+            }
             return {
               deptCode: str(r.OPERATEDEPT_CODE),
               deptName,
@@ -225,10 +303,23 @@ export class SmartMoneyService {
               buyAmount: num(r.TOTAL_BUYAMT),
               sellAmount: num(r.TOTAL_SELLAMT),
               netAmount: num(r.TOTAL_NETAMT),
-              boughtStocks: parseBoughtStocksList(str(r.BUY_STOCK), str(r.SECURITY_NAME_ABBR)),
+              boughtStocks,
               tag: classifyTradingSeat(deptName),
             };
           });
+          const unresolvedBought = mapped.flatMap((m) =>
+            m.boughtStocks.filter((s) => !s.name || s.name === s.code).map((s) => s.code),
+          );
+          if (unresolvedBought.length > 0) {
+            const resolved = await this.resolveStockNames(unresolvedBought);
+            for (const m of mapped) {
+              for (const s of m.boughtStocks) {
+                if (!s.name || s.name === s.code) {
+                  s.name = resolved.get(s.code) ?? s.code;
+                }
+              }
+            }
+          }
           this.logger.info(
             'smartMoney.active',
             `Loaded ${mapped.length} active seats for ${latestDate}`,
@@ -434,10 +525,14 @@ export class SmartMoneyService {
               existing.netAmount = existing.buyAmount - existing.sellAmount;
               continue;
             }
+            const rowName = str(r.SECURITY_NAME_ABBR) || str(r.SECURITY_NAME);
+            if (rowName && rowName !== code) {
+              this.stockNameCache.set(code, rowName);
+            }
             mergedByKey.set(dedupKey, {
               tradeDate,
               code,
-              name: code,
+              name: rowName || code,
               closePrice: num(r.CLOSE_PRICE),
               changePercent: num(r.CHANGE_RATE),
               buyAmount: buyAmt,
@@ -547,25 +642,32 @@ export class SmartMoneyService {
           pageSize,
         });
 
-        const items: InstitutionTradeItem[] = rows.map((r) => ({
-          tradeDate: dateOnly(r.TRADE_DATE),
-          code: str(r.SECURITY_CODE),
-          name: str(r.SECURITY_NAME_ABBR) || str(r.SECURITY_CODE),
-          closePrice: num(r.CLOSE_PRICE),
-          changePercent: num(r.CHANGE_RATE),
-          buyTimes: num(r.BUY_TIMES),
-          sellTimes: num(r.SELL_TIMES),
-          buyAmount: num(r.BUY_AMT),
-          sellAmount: num(r.SELL_AMT),
-          netBuyAmount: num(r.NET_BUY_AMT),
-          ratio: nullableNum(r.RATIO),
-          turnoverRate: nullableNum(r.TURNOVERRATE),
-          explanation: str(r.EXPLANATION),
-          d1Return: nullableNum(r.D1_CLOSE_ADJCHRATE),
-          d3Return: nullableNum(r.D3_CLOSE_ADJCHRATE),
-          d5Return: nullableNum(r.D5_CLOSE_ADJCHRATE),
-          d10Return: nullableNum(r.D10_CLOSE_ADJCHRATE),
-        }));
+        const items: InstitutionTradeItem[] = rows.map((r) => {
+          const code = str(r.SECURITY_CODE);
+          const name = str(r.SECURITY_NAME_ABBR) || code;
+          if (code && name && name !== code) {
+            this.stockNameCache.set(code, name);
+          }
+          return {
+            tradeDate: dateOnly(r.TRADE_DATE),
+            code,
+            name,
+            closePrice: num(r.CLOSE_PRICE),
+            changePercent: num(r.CHANGE_RATE),
+            buyTimes: num(r.BUY_TIMES),
+            sellTimes: num(r.SELL_TIMES),
+            buyAmount: num(r.BUY_AMT),
+            sellAmount: num(r.SELL_AMT),
+            netBuyAmount: num(r.NET_BUY_AMT),
+            ratio: nullableNum(r.RATIO),
+            turnoverRate: nullableNum(r.TURNOVERRATE),
+            explanation: str(r.EXPLANATION),
+            d1Return: nullableNum(r.D1_CLOSE_ADJCHRATE),
+            d3Return: nullableNum(r.D3_CLOSE_ADJCHRATE),
+            d5Return: nullableNum(r.D5_CLOSE_ADJCHRATE),
+            d10Return: nullableNum(r.D10_CLOSE_ADJCHRATE),
+          };
+        });
 
         this.logger.info(
           'smartMoney.institution',

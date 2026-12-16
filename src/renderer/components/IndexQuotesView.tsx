@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
   AdjustMode,
@@ -111,8 +111,11 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
       currency: '点',
     };
 
+  const chartSeqRef = useRef(0);
+
   const loadChart = useCallback(
     async (force = false) => {
+      const seq = ++chartSeqRef.current;
       setLoading(true);
       try {
         const indexCode = `index:${selected.secId}`;
@@ -122,7 +125,7 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
             days: period === 'fiveDay' ? 5 : 1,
             forceRefresh: force,
           });
-          setIntraday(res.data);
+          if (seq === chartSeqRef.current) setIntraday(res.data);
         } else {
           const res = await window.finDockApi.getCandles({
             code: indexCode,
@@ -131,10 +134,10 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
             count: 360,
             forceRefresh: force,
           });
-          setCandles(res.data);
+          if (seq === chartSeqRef.current) setCandles(res.data);
         }
       } finally {
-        setLoading(false);
+        if (seq === chartSeqRef.current) setLoading(false);
       }
     },
     [selected.secId, period],
@@ -309,6 +312,7 @@ export const IndexQuotesView: React.FC<IndexQuotesViewProps> = ({
         candles={candles}
         intraday={intraday}
         loading={loading}
+        onRetry={() => void loadChart(true)}
         height={440}
         resolvedTheme={resolvedTheme}
       />

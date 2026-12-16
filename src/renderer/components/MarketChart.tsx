@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Check, ChevronDown, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { Calendar, Check, ChevronDown, RefreshCw, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   AdjustMode,
   Candle,
@@ -25,6 +25,7 @@ export interface MarketChartProps {
   candles: Candle[];
   intraday: IntradaySeries | null;
   loading?: boolean;
+  onRetry?: () => void;
   height?: number;
   resolvedTheme: 'light' | 'dark';
 }
@@ -98,6 +99,7 @@ export const MarketChart: React.FC<MarketChartProps> = ({
   candles,
   intraday,
   loading = false,
+  onRetry,
   height = 435,
   resolvedTheme,
 }) => {
@@ -333,10 +335,12 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     const fontUi = "11px -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif";
 
     if (totalCount === 0) {
-      ctx.fillStyle = cAxis;
-      ctx.font = fontUi;
-      ctx.textAlign = 'center';
-      ctx.fillText(loading ? '正在加载行情数据...' : '暂无可用图表数据', size.width / 2, size.height / 2);
+      if (loading || !onRetry) {
+        ctx.fillStyle = cAxis;
+        ctx.font = fontUi;
+        ctx.textAlign = 'center';
+        ctx.fillText(loading ? '正在加载行情数据...' : '暂无可用图表数据', size.width / 2, size.height / 2);
+      }
       return;
     }
 
@@ -1516,6 +1520,34 @@ export const MarketChart: React.FC<MarketChartProps> = ({
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
         />
+
+        {totalCount === 0 && !loading && onRetry && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              pointerEvents: 'none',
+            }}
+          >
+            <span className="text-muted" style={{ fontSize: 12.5 }}>
+              暂无可用图表数据（可切换周期或重试加载）
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ pointerEvents: 'auto' }}
+              onClick={onRetry}
+            >
+              <RefreshCw size={12.5} />
+              重新加载图表
+            </button>
+          </div>
+        )}
 
         {tooltipInfo && (
           <div

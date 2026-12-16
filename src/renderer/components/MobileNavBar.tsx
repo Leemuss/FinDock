@@ -55,7 +55,7 @@ const MORE_MOBILE_PAGES: ReadonlyArray<{
   { key: 'index-analysis', label: '指数分析', desc: 'H00922 ±1.5σ 通道', icon: LineChart },
   { key: 'security-analysis', label: '个股分析', desc: '局部通道与阶段观察', icon: Compass },
   { key: 'holdings', label: '持有统计', desc: '市值盈亏与隐私掩码', icon: Wallet },
-  { key: 'settings', label: '应用设置', desc: '主题、刷新、备份与致谢', icon: Settings },
+  { key: 'settings', label: '应用设置', desc: '主题、刷新、备份与更新', icon: Settings },
 ];
 
 const PRIMARY_KEYS = new Set<AppPage>(PRIMARY_MOBILE_TABS.map((t) => t.key));

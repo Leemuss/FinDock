@@ -135,11 +135,15 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
     };
   }, [searchInput]);
 
+  const chartSeqRef = useRef(0);
+
   const loadChart = useCallback(
     async (force = false) => {
+      const seq = ++chartSeqRef.current;
       if (!activeCode || isMutualFundId(activeCode)) {
         setCandles([]);
         setIntraday(null);
+        setChartLoading(false);
         return;
       }
       setChartLoading(true);
@@ -150,7 +154,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             days: period === 'fiveDay' ? 5 : 1,
             forceRefresh: force,
           });
-          setIntraday(res.data);
+          if (seq === chartSeqRef.current) setIntraday(res.data);
         } else {
           const res = await window.finDockApi.getCandles({
             code: activeCode,
@@ -159,10 +163,10 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             count: 360,
             forceRefresh: force,
           });
-          setCandles(res.data);
+          if (seq === chartSeqRef.current) setCandles(res.data);
         }
       } finally {
-        setChartLoading(false);
+        if (seq === chartSeqRef.current) setChartLoading(false);
       }
     },
     [activeCode, period, adjust],
@@ -592,6 +596,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   candles={candles}
                   intraday={intraday}
                   loading={chartLoading}
+                  onRetry={() => void loadChart(true)}
                   height={445}
                   resolvedTheme={resolvedTheme}
                 />

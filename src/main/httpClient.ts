@@ -42,7 +42,7 @@ export class HttpClient {
     try {
       const headers: Record<string, string> = {
         'User-Agent':
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/537.36 (KHTML, like Gecko) FinDock/1.0 Safari/537.36',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         Accept: 'application/json, text/plain, */*',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
         ...(options.headers ?? {}),
@@ -120,9 +120,10 @@ export function buildEastMoneyHostVariants(url: string): string[] {
   if (url.startsWith('https://push2his.eastmoney.com/')) {
     const rest = url.slice('https://push2his.eastmoney.com/'.length);
     return [
-      url,
       `https://82.push2his.eastmoney.com/${rest}`,
       `https://33.push2his.eastmoney.com/${rest}`,
+      `https://66.push2his.eastmoney.com/${rest}`,
+      url,
     ];
   }
   return [url];

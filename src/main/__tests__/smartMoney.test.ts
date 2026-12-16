@@ -204,4 +204,65 @@ describe('Smart Money Seat Classification & Android Search Resilience', () => {
     expect(stockLhb.data.days[0].hotMoneyCount).toBe(1);
     expect(stockLhb.data.days[0].buySeats[1].tag.label).toBe('陈小群');
   });
+
+  it('resolves stock names via Tencent qt.gtimg.cn when LHB seat trail omits SECURITY_NAME_ABBR', async () => {
+    const mockFetch = async (url: string): Promise<Response> => {
+      if (url.includes('RPT_BILLBOARD_DAILYDETAILSBUY')) {
+        return new Response(
+          JSON.stringify({
+            result: {
+              count: 2,
+              data: [
+                {
+                  SECURITY_CODE: '000158',
+                  TRADE_DATE: '2026-12-15 00:00:00',
+                  TRADE_ID: 'T1',
+                  CLOSE_PRICE: 22.66,
+                  CHANGE_RATE: -10.01,
+                  BUY: 151_000_000,
+                  SELL: 366_000_000,
+                  NET: -215_000_000,
+                  EXPLANATION: '日跌幅偏离值达到7%的前5只证券',
+                },
+                {
+                  SECURITY_CODE: '300258',
+                  TRADE_DATE: '2026-12-15 00:00:00',
+                  TRADE_ID: 'T2',
+                  CLOSE_PRICE: 12.8,
+                  CHANGE_RATE: 10.0,
+                  BUY: 80_000_000,
+                  SELL: 10_000_000,
+                  NET: 70_000_000,
+                  EXPLANATION: '日涨幅偏离值达到7%的前5只证券',
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('RPT_BILLBOARD_DAILYDETAILSSELL')) {
+        return new Response(JSON.stringify({ result: { count: 0, data: [] } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('qt.gtimg.cn')) {
+        // Encode pure ASCII + UTF-8 test names (GBK compatible for ASCII; test uses Latin-safe or real GBK bytes)
+        const payload = 'v_sz000158="51~ChangShanBM~000158~22.66";v_sz300258="51~JingDuanKJ~300258~12.80";';
+        return new Response(payload, { status: 200 });
+      }
+      throw new Error('EastMoney ulist down');
+    };
+
+    const svc = new SmartMoneyService(new HttpClient(mockFetch), createStubLogger());
+    const trail = await svc.getSeatTradeHistory({
+      deptCode: '80568173',
+      deptName: '深股通专用',
+    });
+    expect(trail.data.records).toHaveLength(2);
+    expect(trail.data.records.find((r) => r.code === '000158')?.name).toBe('ChangShanBM');
+    expect(trail.data.records.find((r) => r.code === '300258')?.name).toBe('JingDuanKJ');
+    expect(trail.data.topStocks.find((s) => s.code === '000158')?.name).toBe('ChangShanBM');
+  });
 });

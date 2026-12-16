@@ -700,8 +700,8 @@ export const DailyDataView: React.FC<DailyDataViewProps> = ({
             >
               <span className="text-muted tabular" style={{ fontSize: 11.5 }}>
                 {payload.tab === 'zt-pool'
-                  ? `当日涨停池共 ${payload.total} 只 · 每日数据栏目结构参考开源项目 myhhub/stock`
-                  : `第 ${page} / ${totalPages} 页 · 每日数据栏目结构参考开源项目 myhhub/stock`}
+                  ? `当日涨停池共 ${payload.total} 只`
+                  : `第 ${page} / ${totalPages} 页`}
               </span>
 
               {payload.tab !== 'zt-pool' && totalPages > 1 && (

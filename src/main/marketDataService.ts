@@ -41,6 +41,20 @@ import {
   toTencentSymbol,
   tryGetIndexSecId,
 } from '../shared/domain/assetIdentifier';
+import {
+  aggregateCandlesByPeriod,
+  aggregateIntradayToMinuteCandles,
+  parseSinaCnKline,
+  parseSinaUsKline,
+  parseTencentFqKline,
+  parseTencentIntraday,
+  parseTencentMkline,
+  TENCENT_IFZQ_BACKUP_BASE,
+  TENCENT_IFZQ_BASE,
+  toSinaCnSymbol,
+  toSinaUsSymbol,
+  toTencentChartTarget,
+} from '../shared/domain/chartFallbacks';
 import { calculateBreadthFromExchangeTotals } from '../shared/domain/marketBreadth';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
 import type { DiagnosticLogger } from './logger';
@@ -499,6 +513,7 @@ export class MarketDataService {
     string,
     { items: SectorStockItem[]; source: string; observedAt: string }
   >();
+  private eastMoneyHisCooldownUntil = 0;
 
   constructor(
     private readonly http: HttpClient,
@@ -521,6 +536,29 @@ export class MarketDataService {
       }
     }
     throw lastError instanceof Error ? lastError : new Error('EastMoney gateway unavailable');
+  }
+
+  private async getEastMoneyHisJson<T = Record<string, unknown>>(
+    url: string,
+    referer = 'https://quote.eastmoney.com/',
+    timeoutMs = 4500,
+  ): Promise<T> {
+    if (Date.now() < this.eastMoneyHisCooldownUntil) {
+      throw new Error('EastMoney historical gateway in failover cooldown');
+    }
+    const variants = buildEastMoneyHostVariants(url);
+    let lastError: unknown;
+    for (const candidate of variants) {
+      try {
+        const res = await this.http.getJson<T>(candidate, { referer, timeoutMs });
+        this.eastMoneyHisCooldownUntil = 0;
+        return res;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    this.eastMoneyHisCooldownUntil = Date.now() + 60_000;
+    throw lastError instanceof Error ? lastError : new Error('EastMoney historical gateway unavailable');
   }
 
   private extractDiff(root: unknown): Record<string, unknown>[] {
@@ -2208,6 +2246,217 @@ export class MarketDataService {
   // 3. Multi-Period K-Line Candles & Intraday / 5-Day Time-Share
   // =========================================================================
 
+  private async fetchTencentIntradayFallback(
+    code: string,
+    days: 1 | 5,
+  ): Promise<IntradaySeries | null> {
+    const target = toTencentChartTarget(code);
+    if (target.symbols.length === 0) return null;
+
+    const bases = [TENCENT_IFZQ_BASE, TENCENT_IFZQ_BACKUP_BASE];
+    for (const sym of target.symbols) {
+      const endpoints =
+        target.marketKind === 'us'
+          ? [`dayus/query?code=${encodeURIComponent(sym)}`]
+          : days === 1
+            ? [
+                `minute/query?code=${encodeURIComponent(sym)}`,
+                `day/query?code=${encodeURIComponent(sym)}`,
+              ]
+            : [`day/query?code=${encodeURIComponent(sym)}`];
+
+      for (const ep of endpoints) {
+        for (const base of bases) {
+          try {
+            const doc = await this.http.getJson<Record<string, unknown>>(`${base}/${ep}`, {
+              referer: 'https://gu.qq.com/',
+              timeoutMs: 6000,
+            });
+            const parsed = parseTencentIntraday(doc, sym, days, target.isIndex);
+            if (parsed.points.length > 0) {
+              return parsed;
+            }
+          } catch {
+            // Try next Tencent endpoint or host
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private async fetchTencentCandlesFallback(
+    code: string,
+    period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>,
+    adjust: AdjustMode,
+    limit: number,
+  ): Promise<Candle[]> {
+    const target = toTencentChartTarget(code);
+    if (target.symbols.length === 0) return [];
+
+    // Minute K-lines
+    if (period === 'min1' || period === 'min5' || period === 'min15' || period === 'min30' || period === 'min60') {
+      const stepMap = { min1: 1, min5: 5, min15: 15, min30: 30, min60: 60 } as const;
+      const step = stepMap[period];
+
+      if (
+        period !== 'min1' &&
+        (target.marketKind === 'cn-stock' || target.marketKind === 'cn-index')
+      ) {
+        const mKey = `m${step}` as 'm5' | 'm15' | 'm30' | 'm60';
+        const reqLen = Math.min(320, Math.max(60, limit));
+        for (const sym of target.symbols) {
+          for (const base of [TENCENT_IFZQ_BASE, TENCENT_IFZQ_BACKUP_BASE]) {
+            try {
+              const url = `${base}/kline/mkline?param=${encodeURIComponent(sym)},${mKey},,${reqLen}`;
+              const doc = await this.http.getJson<Record<string, unknown>>(url, {
+                referer: 'https://gu.qq.com/',
+                timeoutMs: 6000,
+              });
+              const parsed = parseTencentMkline(doc, sym, mKey);
+              if (parsed.length > 0) return parsed.slice(-limit);
+            } catch {
+              // Try next host
+            }
+          }
+        }
+      }
+
+      // Universal fallback for min1 & HK/US minute candles: aggregate 5-day 1-minute intraday bars
+      const fiveDay = await this.fetchTencentIntradayFallback(code, 5);
+      if (fiveDay && fiveDay.points.length > 0) {
+        const agg = aggregateIntradayToMinuteCandles(fiveDay, step);
+        if (agg.length > 0) return agg.slice(-limit);
+      }
+      return [];
+    }
+
+    // Day / Week / Month / Quarter / HalfYear / Year K-lines
+    const basePeriod: 'day' | 'week' | 'month' =
+      period === 'day' || period === 'week' || period === 'month' ? period : 'month';
+    const fqTag = target.isIndex || adjust === 'none' ? '' : adjust;
+    const reqLimit = basePeriod === 'month' ? 640 : Math.min(640, Math.max(120, limit));
+
+    for (const sym of target.symbols) {
+      const urls = [
+        `${TENCENT_IFZQ_BASE}/newfqkline/get?param=${encodeURIComponent(sym)},${basePeriod},,,${reqLimit},${fqTag}`,
+        `${TENCENT_IFZQ_BACKUP_BASE}/fqkline/get?param=${encodeURIComponent(sym)},${basePeriod},,,${reqLimit},${fqTag}`,
+      ];
+      for (const url of urls) {
+        try {
+          const doc = await this.http.getJson<Record<string, unknown>>(url, {
+            referer: 'https://gu.qq.com/',
+            timeoutMs: 6000,
+          });
+          const baseCandles = parseTencentFqKline(doc, sym, basePeriod, target.isIndex ? 'none' : adjust);
+          if (baseCandles.length > 0) {
+            if (period === 'quarter' || period === 'halfYear' || period === 'year') {
+              const agg = aggregateCandlesByPeriod(baseCandles, period);
+              if (agg.length > 0) return agg.slice(-limit);
+            } else {
+              return baseCandles.slice(-limit);
+            }
+          }
+        } catch {
+          // Try next endpoint
+        }
+      }
+    }
+    return [];
+  }
+
+  private async fetchSinaCandlesFallback(
+    code: string,
+    period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>,
+    limit: number,
+  ): Promise<Candle[]> {
+    const sinaCn = toSinaCnSymbol(code);
+    if (sinaCn && period !== 'min1') {
+      const scaleMap: Record<string, number> = {
+        min5: 5,
+        min15: 15,
+        min30: 30,
+        min60: 60,
+        day: 240,
+        week: 240,
+        month: 240,
+        quarter: 240,
+        halfYear: 240,
+        year: 240,
+      };
+      const scale = scaleMap[period];
+      const datalen = period === 'day' || period.startsWith('min') ? Math.min(1023, limit) : 1023;
+      if (scale) {
+        try {
+          const url =
+            'https://quotes.sina.cn/cn/api/jsonp_v2.php/var/CN_MarketDataService.getKLineData' +
+            `?symbol=${encodeURIComponent(sinaCn)}&scale=${scale}&ma=no&datalen=${datalen}`;
+          const raw = await this.http.getJson<unknown>(url, {
+            referer: 'https://finance.sina.com.cn/',
+            timeoutMs: 6500,
+          });
+          const base = parseSinaCnKline(raw);
+          if (base.length > 0) {
+            if (
+              period === 'week' ||
+              period === 'month' ||
+              period === 'quarter' ||
+              period === 'halfYear' ||
+              period === 'year'
+            ) {
+              return aggregateCandlesByPeriod(base, period).slice(-limit);
+            }
+            return base.slice(-limit);
+          }
+        } catch {
+          // Fall through
+        }
+      }
+    }
+
+    const sinaUs = toSinaUsSymbol(code);
+    if (sinaUs && period !== 'min1') {
+      try {
+        if (period === 'min5' || period === 'min15' || period === 'min30' || period === 'min60') {
+          const type = period.slice(3);
+          const url =
+            'https://stock.finance.sina.com.cn/usstock/api/jsonp_v2.php/var/US_MinKService.getMinK' +
+            `?symbol=${encodeURIComponent(sinaUs)}&type=${type}&___qn=3`;
+          const raw = await this.http.getJson<unknown>(url, {
+            referer: 'https://finance.sina.com.cn/',
+            timeoutMs: 7000,
+          });
+          const parsed = parseSinaUsKline(raw);
+          if (parsed.length > 0) return parsed.slice(-limit);
+        } else {
+          const url =
+            'https://stock.finance.sina.com.cn/usstock/api/jsonp_v2.php/var/US_MinKService.getDailyK' +
+            `?symbol=${encodeURIComponent(sinaUs)}&___qn=3`;
+          const raw = await this.http.getJson<unknown>(url, {
+            referer: 'https://finance.sina.com.cn/',
+            timeoutMs: 7500,
+          });
+          const daily = parseSinaUsKline(raw);
+          if (daily.length > 0) {
+            if (
+              period === 'week' ||
+              period === 'month' ||
+              period === 'quarter' ||
+              period === 'halfYear' ||
+              period === 'year'
+            ) {
+              return aggregateCandlesByPeriod(daily, period).slice(-limit);
+            }
+            return daily.slice(-limit);
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+    return [];
+  }
+
   async getCandles(params: {
     code: string;
     period: Exclude<ChartPeriodKey, 'intraday' | 'fiveDay'>;
@@ -2238,15 +2487,19 @@ export class MarketDataService {
     }
 
     return this.singleFlight.run(`candles:${cacheKey}`, async () => {
+      let lastError = '';
+      let candles: Candle[] = [];
+      let source = 'eastmoney';
+
+      // Source 1: EastMoney push2his (sharded, fast failover with cooldown)
       try {
         const url =
           `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secId}` +
           `&klt=${klt}&fqt=${fqt}&lmt=${limit}&end=20500101` +
           '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61';
-        const doc = await this.getEastMoneyJson<Record<string, unknown>>(url);
+        const doc = await this.getEastMoneyHisJson<Record<string, unknown>>(url);
         const data = doc.data as Record<string, unknown> | undefined;
         const rawLines = Array.isArray(data?.klines) ? (data!.klines as string[]) : [];
-        const candles: Candle[] = [];
         for (const line of rawLines) {
           if (typeof line !== 'string') continue;
           const cols = line.split(',');
@@ -2267,38 +2520,75 @@ export class MarketDataService {
             turnoverRate: num(cols[10]),
           });
         }
-
-        if (candles.length > 0) {
-          const observedAt = new Date().toISOString();
-          this.storage.updateMarketCache((c) => {
-            c.candles = c.candles ?? {};
-            const keys = Object.keys(c.candles);
-            if (keys.length > 36) {
-              delete c.candles[keys[0]];
-            }
-            c.candles[cacheKey] = { data: candles, source: 'eastmoney', observedAt };
-          });
-          return { data: candles, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
-        }
-        throw new Error('Empty kline series');
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (cached && cached.data.length > 0) {
-          return {
-            data: cached.data,
-            meta: {
-              freshness: 'stale',
-              source: cached.source,
-              observedAt: cached.observedAt,
-              error: msg,
-            },
-          };
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+
+      // Source 2: Tencent proxy.finance.qq.com (A-shares, ETFs, HK, US, major CN/HK/US indices)
+      if (candles.length === 0) {
+        try {
+          const tc = await this.fetchTencentCandlesFallback(
+            params.code,
+            params.period,
+            params.adjust,
+            limit,
+          );
+          if (tc.length > 0) {
+            candles = tc;
+            source = 'tencent';
+          }
+        } catch (err) {
+          if (!lastError) lastError = err instanceof Error ? err.message : String(err);
         }
+      }
+
+      // Source 3: Sina Finance (Beijing Stock Exchange, A-shares, US stocks/OTC pink sheets & US indices)
+      // Also run if Tencent returned an incomplete stub (< 5 bars, e.g. US OTC pink sheets like LKNCY)
+      if (candles.length < 5) {
+        try {
+          const sc = await this.fetchSinaCandlesFallback(params.code, params.period, limit);
+          if (sc.length > candles.length) {
+            candles = sc;
+            source = 'sina';
+          }
+        } catch (err) {
+          if (!lastError) lastError = err instanceof Error ? err.message : String(err);
+        }
+      }
+
+      if (candles.length > 0) {
+        const observedAt = new Date().toISOString();
+        this.storage.updateMarketCache((c) => {
+          c.candles = c.candles ?? {};
+          const keys = Object.keys(c.candles);
+          if (keys.length > 36) {
+            delete c.candles[keys[0]];
+          }
+          c.candles[cacheKey] = { data: candles, source, observedAt };
+        });
+        return { data: candles, meta: { freshness: 'live', source, observedAt } };
+      }
+
+      if (cached && cached.data.length > 0) {
         return {
-          data: [],
-          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+          data: cached.data,
+          meta: {
+            freshness: 'stale',
+            source: cached.source,
+            observedAt: cached.observedAt,
+            error: lastError || 'Empty kline series',
+          },
         };
       }
+      return {
+        data: [],
+        meta: {
+          freshness: 'empty',
+          source: 'none',
+          observedAt: new Date().toISOString(),
+          error: lastError || 'Empty kline series',
+        },
+      };
     });
   }
 
@@ -2326,12 +2616,17 @@ export class MarketDataService {
     }
 
     return this.singleFlight.run(`intraday:${cacheKey}`, async () => {
+      let lastError = '';
+      let series: IntradaySeries | null = null;
+      let source = 'eastmoney';
+
+      // Source 1: EastMoney push2his trends2
       try {
         const url =
           'https://push2his.eastmoney.com/api/qt/stock/trends2/get' +
           `?secid=${secId}&ndays=${params.days}&iscr=0&iscca=0` +
           '&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11&fields2=f51,f52,f53,f54,f55,f56,f57,f58';
-        const doc = await this.getEastMoneyJson<Record<string, unknown>>(url);
+        const doc = await this.getEastMoneyHisJson<Record<string, unknown>>(url);
         const data = doc.data as Record<string, unknown> | undefined;
         const trends = Array.isArray(data?.trends) ? (data!.trends as string[]) : [];
         const previousClose = num(data?.preClose);
@@ -2356,39 +2651,59 @@ export class MarketDataService {
             amount: cols.length > 6 ? num(cols[6]) : 0,
           });
         }
-
         if (points.length > 0) {
-          const series: IntradaySeries = { previousClose, points };
-          const observedAt = new Date().toISOString();
-          this.storage.updateMarketCache((c) => {
-            c.intraday = c.intraday ?? {};
-            const keys = Object.keys(c.intraday);
-            if (keys.length > 24) {
-              delete c.intraday[keys[0]];
-            }
-            c.intraday[cacheKey] = { data: series, source: 'eastmoney', observedAt };
-          });
-          return { data: series, meta: { freshness: 'live', source: 'eastmoney', observedAt } };
+          series = { previousClose, points };
         }
-        throw new Error('Empty intraday series');
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (cached && cached.data.points.length > 0) {
-          return {
-            data: cached.data,
-            meta: {
-              freshness: 'stale',
-              source: cached.source,
-              observedAt: cached.observedAt,
-              error: msg,
-            },
-          };
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+
+      // Source 2: Tencent minute/query, day/query, dayus/query
+      if (!series || series.points.length === 0) {
+        try {
+          const fallback = await this.fetchTencentIntradayFallback(params.code, params.days);
+          if (fallback && fallback.points.length > 0) {
+            series = fallback;
+            source = 'tencent';
+          }
+        } catch (err) {
+          if (!lastError) lastError = err instanceof Error ? err.message : String(err);
         }
+      }
+
+      if (series && series.points.length > 0) {
+        const observedAt = new Date().toISOString();
+        this.storage.updateMarketCache((c) => {
+          c.intraday = c.intraday ?? {};
+          const keys = Object.keys(c.intraday);
+          if (keys.length > 24) {
+            delete c.intraday[keys[0]];
+          }
+          c.intraday[cacheKey] = { data: series!, source, observedAt };
+        });
+        return { data: series, meta: { freshness: 'live', source, observedAt } };
+      }
+
+      if (cached && cached.data.points.length > 0) {
         return {
-          data: { previousClose: 0, points: [] },
-          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
+          data: cached.data,
+          meta: {
+            freshness: 'stale',
+            source: cached.source,
+            observedAt: cached.observedAt,
+            error: lastError || 'Empty intraday series',
+          },
         };
       }
+      return {
+        data: { previousClose: 0, points: [] },
+        meta: {
+          freshness: 'empty',
+          source: 'none',
+          observedAt: new Date().toISOString(),
+          error: lastError || 'Empty intraday series',
+        },
+      };
     });
   }
 

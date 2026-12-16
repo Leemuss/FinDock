@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -42,7 +43,10 @@ interface StockQuickLookModalProps {
   onChangeCode?: (nextCode: string) => void;
   onAddWatchlist: (code: string, name?: string) => Promise<void>;
   onRefreshQuote: (code: string) => Promise<void>;
+  onBack?: () => void;
+  backLabel?: string;
   onClose: () => void;
+  zIndex?: number;
   adjust: AdjustMode;
   onAdjustChange: (adj: AdjustMode) => void;
   subIndicator: SubIndicatorKey;
@@ -65,7 +69,10 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
   onChangeCode,
   onAddWatchlist,
   onRefreshQuote,
+  onBack,
+  backLabel,
   onClose,
+  zIndex,
   adjust,
   onAdjustChange,
   subIndicator,
@@ -94,20 +101,25 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
   const hasPrev = siblingIdx > 0;
   const hasNext = siblingIdx >= 0 && siblingIdx < siblings.length - 1;
 
-  // Close on Escape key (macOS Quick Look convention)
+  // Close / pop one layer on Escape key (macOS Quick Look convention)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        if (onBack) onBack();
+        else onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onBack, onClose]);
+
+  const chartSeqRef = useRef(0);
 
   const loadChart = useCallback(
     async (force = false) => {
+      const seq = ++chartSeqRef.current;
       setChartLoading(true);
       try {
         if (period === 'intraday' || period === 'fiveDay') {
@@ -116,7 +128,7 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
             days: period === 'fiveDay' ? 5 : 1,
             forceRefresh: force,
           });
-          setIntraday(res.data);
+          if (seq === chartSeqRef.current) setIntraday(res.data);
         } else {
           const res = await window.finDockApi.getCandles({
             code,
@@ -125,10 +137,10 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
             count: 360,
             forceRefresh: force,
           });
-          setCandles(res.data);
+          if (seq === chartSeqRef.current) setCandles(res.data);
         }
       } finally {
-        setChartLoading(false);
+        if (seq === chartSeqRef.current) setChartLoading(false);
       }
     },
     [code, period, adjust],
@@ -167,11 +179,29 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
   };
 
   return (
-    <div className="quicklook-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+    <div
+      className="quicklook-backdrop"
+      style={zIndex ? { zIndex } : undefined}
+      onClick={onBack ?? onClose}
+      role="dialog"
+      aria-modal="true"
+    >
       <div className="quicklook-sheet" onClick={(e) => e.stopPropagation()}>
         {/* macOS Quick-Look Frosted Header Bar */}
         <header className="quicklook-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+            {onBack && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onBack}
+                title={backLabel ? `返回「${backLabel}」 (Esc)` : '返回上一级 (Esc)'}
+                style={{ padding: '4px 9px' }}
+              >
+                <ArrowLeft size={13} />
+                返回上一级
+              </button>
+            )}
             {contextLabel && <span className="badge badge-muted">{contextLabel}</span>}
             <span style={{ fontSize: 16.5, fontWeight: 700 }}>
               {quote?.name || displayAssetCode(code)}
@@ -242,7 +272,7 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
               type="button"
               className="icon-btn"
               onClick={onClose}
-              title="关闭悬浮窗 (Esc)"
+              title={onBack ? '关闭全部悬浮窗' : '关闭悬浮窗 (Esc)'}
               style={{
                 width: 28,
                 height: 28,
@@ -329,6 +359,7 @@ export const StockQuickLookModal: React.FC<StockQuickLookModalProps> = ({
             candles={candles}
             intraday={intraday}
             loading={chartLoading}
+            onRetry={() => void loadChart(true)}
             height={425}
             resolvedTheme={resolvedTheme}
           />

@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   Download,
-  ExternalLink,
   FolderInput,
   FolderOpen,
-  Heart,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -497,35 +495,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             ))
           )}
-        </div>
-      </section>
-
-      {/* Open-Source References & Acknowledgements */}
-      <section className="card">
-        <div className="card-header">
-          <div className="card-title">
-            <Heart size={15} style={{ color: 'var(--rise)' }} />
-            <span>开源参考与致谢</span>
-          </div>
-          <span className="badge badge-muted">MIT Open Source</span>
-        </div>
-        <div className="settings-group">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">myhhub/stock（InStock 开源股票系统）</div>
-              <div className="settings-desc">
-                FinDock 的「综合选股」多维筛选结构与「股票每日数据中心（每日股票、主力资金流、涨停复盘、龙虎榜、大宗交易、分红配送、每日 ETF）」栏目设计深受开源项目 myhhub/stock 启发与参考，特此致谢原作者与开源社区贡献者。
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void window.finDockApi.openExternalUrl('https://github.com/myhhub/stock')}
-            >
-              <ExternalLink size={12.5} />
-              访问项目主页
-            </button>
-          </div>
         </div>
       </section>
     </div>

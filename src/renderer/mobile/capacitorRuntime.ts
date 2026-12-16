@@ -29,7 +29,7 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.1';
+const MOBILE_APP_VERSION = '1.6.2';
 
 export function base64ToBytes(b64: string): Uint8Array {
   const cleaned = b64.replace(/\s+/g, '');

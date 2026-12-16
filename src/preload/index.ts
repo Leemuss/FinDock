@@ -10,6 +10,8 @@ import {
   RealtimeIntradayTick,
   RealtimeQuoteTick,
   RealtimeStreamStatus,
+  SeatCategory,
+  SeatReturnCycle,
   SectorStockSort,
   SecurityAnalysisAsset,
   StockScreenerCriteria,
@@ -139,6 +141,34 @@ const api: FinDockApi = {
     pageSize?: number;
     forceRefresh?: boolean;
   }) => ipcRenderer.invoke('dailyData:query', params),
+
+  getActiveHotMoneySeats: (params?: {
+    category?: SeatCategory | 'all';
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('smartMoney:activeSeats', params),
+  getSeatReturnRankings: (params?: {
+    cycle?: SeatReturnCycle;
+    onlyKnown?: boolean;
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('smartMoney:returnRankings', params),
+  getSeatTradeHistory: (params: {
+    deptCode: string;
+    deptName: string;
+    limit?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('smartMoney:seatHistory', params),
+  getInstitutionTrades: (params?: {
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => ipcRenderer.invoke('smartMoney:institutionTrades', params),
+  getStockLhbSeats: (code: string, forceRefresh = false) =>
+    ipcRenderer.invoke('smartMoney:stockLhbSeats', code, forceRefresh),
 };
 
 contextBridge.exposeInMainWorld('finDockApi', api);

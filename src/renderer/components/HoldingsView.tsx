@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Plus, RefreshCw, Search, Trash2, Wallet } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, EyeOff, Plus, RefreshCw, Search, Trash2, Wallet, X } from 'lucide-react';
 import {
   AmountUnit,
   HoldingRecord,
@@ -39,22 +39,45 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [suggestions, setSuggestions] = useState<StockSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedSuggestion, setSelectedSuggestion] = useState<StockSuggestion | null>(null);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
   const [sharesInput, setSharesInput] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
+    const onDocDown = (e: PointerEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocDown);
+    return () => document.removeEventListener('pointerdown', onDocDown);
+  }, []);
+
+  useEffect(() => {
     const q = searchInput.trim();
     if (!q || selectedSuggestion?.name === q) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
+    let cancelled = false;
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      const res = await window.finDockApi.searchAssets(q).catch(() => []);
-      setSuggestions(res);
-    }, 260);
-    return () => window.clearTimeout(timer);
+      try {
+        const res = await window.finDockApi.searchAssets(q).catch(() => []);
+        if (!cancelled) setSuggestions(res);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 240);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [searchInput, selectedSuggestion]);
 
   const handleAddHolding = async (e: React.FormEvent) => {
@@ -199,7 +222,7 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
         onSubmit={(e) => void handleAddHolding(e)}
         style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
       >
-        <div className="search-box-wrap" style={{ flex: 2, minWidth: 220 }}>
+        <div className="search-box-wrap" ref={searchWrapRef} style={{ flex: 2, minWidth: 200 }}>
           <Search
             size={13.5}
             style={{
@@ -208,38 +231,78 @@ export const HoldingsView: React.FC<HoldingsViewProps> = ({
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--text-muted)',
+              pointerEvents: 'none',
             }}
           />
           <input
             className="input input-sm"
-            style={{ paddingLeft: 29 }}
+            style={{ paddingLeft: 29, paddingRight: searchInput ? 28 : 8 }}
             placeholder="搜索代码或名称（A 股 / 美股 / 港股 / ETF / 场外基金）"
             value={searchInput}
+            onFocus={() => setDropdownOpen(true)}
             onChange={(e) => {
               setSearchInput(e.target.value);
               setSelectedSuggestion(null);
+              setDropdownOpen(true);
             }}
           />
-          {suggestions.length > 0 && (
+          {searchInput && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => {
+                setSearchInput('');
+                setSelectedSuggestion(null);
+                setSuggestions([]);
+                setDropdownOpen(false);
+              }}
+              style={{
+                position: 'absolute',
+                right: 6,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: 3,
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
+          {dropdownOpen && searchInput.trim().length > 0 && selectedSuggestion?.name !== searchInput.trim() && (
             <div className="search-dropdown">
-              {suggestions.map((s) => (
-                <button
-                  key={s.identifier}
-                  type="button"
-                  className="search-option"
-                  onClick={() => {
-                    setSelectedSuggestion(s);
-                    setSearchInput(s.name);
-                    setSuggestions([]);
-                  }}
-                >
-                  <div>
-                    <span style={{ fontWeight: 600 }}>{s.name}</span>{' '}
-                    <span className="mono text-muted">{s.code}</span>
-                  </div>
-                  <span className="badge badge-muted">{s.marketName}</span>
-                </button>
-              ))}
+              {searching && suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  正在检索标的...
+                </div>
+              ) : suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  未找到匹配标的
+                </div>
+              ) : (
+                suggestions.map((s) => (
+                  <button
+                    key={s.identifier}
+                    type="button"
+                    className="search-option"
+                    onClick={() => {
+                      setSelectedSuggestion(s);
+                      setSearchInput(s.name);
+                      setSuggestions([]);
+                      setDropdownOpen(false);
+                    }}
+                  >
+                    <div>
+                      <span style={{ fontWeight: 600 }}>{s.name}</span>{' '}
+                      <span className="mono text-muted">{s.code}</span>
+                    </div>
+                    <span className="badge badge-muted">{s.marketName}</span>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

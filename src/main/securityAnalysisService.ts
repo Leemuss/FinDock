@@ -14,6 +14,7 @@ import {
   normalizeIndexSeries,
 } from '../shared/domain/logRegression';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
+import { parseTencentSmartbox } from './marketDataService';
 import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
 import type { StorageService } from './storageService';
@@ -216,15 +217,76 @@ export class SecurityAnalysisService {
         .catch(() => null),
     ]);
 
+    let fallbackAssets: SecurityAnalysisAsset[] = [];
+    if (!listed || listed.length === 0) {
+      fallbackAssets = await this.http
+        .getText(`https://smartbox.gtimg.cn/s3/?v=2&q=${escaped}&t=all`, {
+          referer: 'https://gu.qq.com/',
+          timeoutMs: 6500,
+        })
+        .then((raw) => this.mapSmartboxToSecurityAssets(parseTencentSmartbox(raw)))
+        .catch(() => [] as SecurityAnalysisAsset[]);
+    }
+
     const upper = trimmed.toUpperCase();
-    const assets = [...(listed ?? []), ...(otc ?? [])].sort(
+    const mergedMap = new Map<string, SecurityAnalysisAsset>();
+    for (const item of [...(listed ?? []), ...fallbackAssets, ...(otc ?? [])]) {
+      if (!mergedMap.has(item.key)) mergedMap.set(item.key, item);
+    }
+    const assets = Array.from(mergedMap.values()).sort(
       (a, b) => Number(b.code.toUpperCase() === upper) - Number(a.code.toUpperCase() === upper),
     );
     return {
       assets,
-      securitiesUnavailable: listed === null,
-      fundsUnavailable: otc === null,
+      securitiesUnavailable: listed === null && fallbackAssets.length === 0,
+      fundsUnavailable: otc === null && fallbackAssets.length === 0,
     };
+  }
+
+  private mapSmartboxToSecurityAssets(
+    suggestions: ReturnType<typeof parseTencentSmartbox>,
+  ): SecurityAnalysisAsset[] {
+    const out: SecurityAnalysisAsset[] = [];
+    for (const s of suggestions) {
+      if (s.identifier.startsWith('index:')) continue;
+      let market: SecurityAnalysisMarket | null = null;
+      let kind: SecurityAnalysisKind = 'Stock';
+      let code = s.code;
+      let quoteId = '';
+
+      if (s.identifier.startsWith('fund:')) {
+        market = 'OffExchange';
+        kind = 'UnitNav';
+        quoteId = '';
+      } else if (s.identifier.startsWith('global:')) {
+        const rest = s.identifier.slice(7);
+        const dot = rest.indexOf('.');
+        const mktNum = Number(dot >= 0 ? rest.slice(0, dot) : '');
+        code = dot >= 0 ? rest.slice(dot + 1) : s.code;
+        quoteId = rest;
+        if (mktNum === 105 || mktNum === 106 || mktNum === 107) market = 'US';
+        else if (mktNum === 153) market = 'USOTC';
+        else if (mktNum === 116) market = 'HK';
+      } else if (/^\d{6}$/.test(s.identifier)) {
+        const isSh = s.identifier.startsWith('6') || s.identifier.startsWith('5');
+        const isBj = s.identifier.startsWith('8') || s.identifier.startsWith('4') || s.identifier.startsWith('9');
+        market = isBj ? 'Beijing' : isSh ? 'Shanghai' : 'Shenzhen';
+        kind = s.identifier.startsWith('5') || s.identifier.startsWith('1') ? 'ListedFund' : 'Stock';
+        quoteId = `${isSh ? 1 : 0}.${s.identifier}`;
+      }
+
+      if (!market) continue;
+      const asset: SecurityAnalysisAsset = {
+        code,
+        name: s.name,
+        market,
+        kind,
+        quoteId,
+        key: makeSecurityAssetKey(market, kind, code, quoteId),
+      };
+      if (isValidSecurityAsset(asset)) out.push(asset);
+    }
+    return out;
   }
 
   private parseListedSearch(root: Record<string, unknown>): SecurityAnalysisAsset[] {

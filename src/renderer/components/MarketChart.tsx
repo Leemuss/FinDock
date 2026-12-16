@@ -9,6 +9,7 @@ import {
 } from '../../shared/types';
 import { prepareCandleIndicators } from '../../shared/domain/indicators';
 import { changeClass, formatAmount, formatPercent, formatPrice, formatVolume } from '../utils/format';
+import { ChartMiniMap } from './ChartMiniMap';
 
 export interface MarketChartProps {
   code: string;
@@ -121,12 +122,40 @@ export const MarketChart: React.FC<MarketChartProps> = ({
   const [adjustMenuOpen, setAdjustMenuOpen] = useState(false);
   const periodMenuRef = useRef<HTMLDivElement | null>(null);
   const adjustMenuRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{ active: boolean; startX: number; origStart: number }>({
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    origStart: number;
+    lastX: number;
+    lastTs: number;
+    velocityPxPerMs: number;
+  }>({
     active: false,
     startX: 0,
     origStart: 0,
+    lastX: 0,
+    lastTs: 0,
+    velocityPxPerMs: 0,
   });
+  const inertiaRafRef = useRef<number | null>(null);
   const pinchRef = useRef<{ active: boolean; lastDist: number }>({ active: false, lastDist: 0 });
+
+  const stopInertia = useCallback(() => {
+    if (inertiaRafRef.current !== null) {
+      cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => stopInertia(), [stopInertia]);
+
+  const miniMapSeries = useMemo(() => {
+    if (isTimeShare) return { closes: [] as number[], labels: [] as string[] };
+    return {
+      closes: prepared.candles.map((c) => c.close),
+      labels: prepared.candles.map((c) => c.time),
+    };
+  }, [isTimeShare, prepared.candles]);
 
   useEffect(() => {
     if (!periodMenuOpen && !adjustMenuOpen) return;
@@ -976,6 +1005,14 @@ export const MarketChart: React.FC<MarketChartProps> = ({
     const localY = e.clientY - rect.top;
 
     if (dragRef.current.active && totalCount > 0) {
+      const now = performance.now();
+      const dt = Math.max(1, now - dragRef.current.lastTs);
+      const stepDx = e.clientX - dragRef.current.lastX;
+      const instantV = stepDx / dt;
+      dragRef.current.velocityPxPerMs = dragRef.current.velocityPxPerMs * 0.6 + instantV * 0.4;
+      dragRef.current.lastX = e.clientX;
+      dragRef.current.lastTs = now;
+
       const dx = e.clientX - dragRef.current.startX;
       const barPx = plotWidth / Math.max(1, visibleCount);
       const deltaBars = Math.round(-dx / Math.max(2, barPx));
@@ -993,21 +1030,70 @@ export const MarketChart: React.FC<MarketChartProps> = ({
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    stopInertia();
     if (e.button !== 0 || visibleCount >= totalCount) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { active: true, startX: e.clientX, origStart: visibleStart };
+    const now = performance.now();
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      origStart: visibleStart,
+      lastX: e.clientX,
+      lastTs: now,
+      velocityPxPerMs: 0,
+    };
   };
 
-  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (dragRef.current.active) {
-      dragRef.current.active = false;
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        // Ignore
-      }
+  const finishDrag = (e: React.PointerEvent<HTMLCanvasElement>, allowInertia: boolean) => {
+    if (!dragRef.current.active) return;
+    const rawVelocity = dragRef.current.velocityPxPerMs;
+    const staleMs = performance.now() - dragRef.current.lastTs;
+    dragRef.current.active = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore
     }
+
+    if (!allowInertia || staleMs > 90 || Math.abs(rawVelocity) < 0.22 || visibleCount >= totalCount) {
+      return;
+    }
+
+    // Physics damped inertial fling with nonlinear boost for quick flicks across large histories
+    const barPx = Math.max(2, plotWidth / Math.max(1, visibleCount));
+    const speedBoost = Math.min(3.2, 1.15 + Math.abs(rawVelocity) * 1.45);
+    let barsPerFrame = (-rawVelocity * 16 * speedBoost) / barPx;
+    let carry = 0;
+
+    const step = () => {
+      barsPerFrame *= 0.91;
+      if (Math.abs(barsPerFrame) < 0.12) {
+        inertiaRafRef.current = null;
+        return;
+      }
+      carry += barsPerFrame;
+      const whole = carry > 0 ? Math.floor(carry) : Math.ceil(carry);
+      if (whole !== 0) {
+        carry -= whole;
+        let hitEdge = false;
+        setViewport((prev) => {
+          const maxStart = Math.max(0, totalCount - prev.count);
+          const nextStart = Math.max(0, Math.min(maxStart, prev.start + whole));
+          if (nextStart === prev.start) hitEdge = true;
+          return nextStart === prev.start ? prev : { ...prev, start: nextStart };
+        });
+        if (hitEdge) {
+          inertiaRafRef.current = null;
+          return;
+        }
+      }
+      inertiaRafRef.current = requestAnimationFrame(step);
+    };
+    inertiaRafRef.current = requestAnimationFrame(step);
   };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => finishDrag(e, true);
+  const onPointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => finishDrag(e, false);
 
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     if (totalCount <= 12) return;
@@ -1414,9 +1500,11 @@ export const MarketChart: React.FC<MarketChartProps> = ({
       >
         <canvas
           ref={canvasRef}
+          style={{ touchAction: 'pan-y' }}
           onPointerMove={onPointerMove}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
           onPointerLeave={() => {
             if (!dragRef.current.active) {
               setHoverIdx(null);
@@ -1444,6 +1532,21 @@ export const MarketChart: React.FC<MarketChartProps> = ({
           </div>
         )}
       </div>
+
+      {!isTimeShare && totalCount > 20 && (
+        <ChartMiniMap
+          closes={miniMapSeries.closes}
+          labels={miniMapSeries.labels}
+          visibleStart={visibleStart}
+          visibleCount={visibleCount}
+          minCount={20}
+          resolvedTheme={resolvedTheme}
+          onChangeViewport={(next) => {
+            stopInertia();
+            setViewport(next);
+          }}
+        />
+      )}
 
       <div className="market-chart-subbar">
         {!isTimeShare ? (

@@ -9,6 +9,7 @@ export type AppPage =
   | 'indices'
   | 'screener'
   | 'daily-data'
+  | 'smart-money'
   | 'index-analysis'
   | 'security-analysis'
   | 'watchlist'
@@ -833,6 +834,152 @@ export type DailyDataPayload =
   | { tab: 'dividend'; total: number; page: number; pageSize: number; items: DailyDividendItem[] }
   | { tab: 'etf'; total: number; page: number; pageSize: number; items: DailyEtfItem[] };
 
+// ==========================================================================
+// Smart Money: Hot-Money & Institution Seat Tracking (Post-Market LHB)
+// ==========================================================================
+
+export type SeatCategory = 'hot-money' | 'institution' | 'northbound' | 'quant' | 'retail' | 'broker';
+export type SeatReturnCycle = '01' | '02' | '03' | '04'; // 1M, 3M, 6M, 1Y
+
+export interface SeatTagInfo {
+  category: SeatCategory;
+  label: string;
+  styleNote: string;
+  isKnown: boolean;
+}
+
+export interface ActiveSeatStockRef {
+  code: string;
+  name: string;
+}
+
+export interface ActiveHotMoneySeat {
+  deptCode: string;
+  deptName: string;
+  tradeDate: string;
+  buyCount: number;
+  sellCount: number;
+  buyAmount: number;
+  sellAmount: number;
+  netAmount: number;
+  boughtStocks: ActiveSeatStockRef[];
+  tag: SeatTagInfo;
+}
+
+export interface ActiveHotMoneyPage {
+  tradeDate: string | null;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: ActiveHotMoneySeat[];
+}
+
+export interface SeatReturnRankingItem {
+  deptCode: string;
+  deptName: string;
+  cycle: SeatReturnCycle;
+  appearTimes1d: number;
+  appearTimes3d: number;
+  avgGain1d: number | null;
+  winRate1d: number | null;
+  avgGain3d: number | null;
+  winRate3d: number | null;
+  avgGain5d: number | null;
+  winRate5d: number | null;
+  avgGain10d: number | null;
+  winRate10d: number | null;
+  tag: SeatTagInfo;
+}
+
+export interface SeatReturnRankingPage {
+  cycle: SeatReturnCycle;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: SeatReturnRankingItem[];
+}
+
+export interface SeatTradeRecord {
+  tradeDate: string;
+  code: string;
+  name: string;
+  closePrice: number;
+  changePercent: number;
+  buyAmount: number;
+  sellAmount: number;
+  netAmount: number;
+  explanation: string;
+  riseProb3d: number | null;
+  side: 'buy' | 'sell';
+}
+
+export interface SeatTradeHistoryBundle {
+  deptCode: string;
+  deptName: string;
+  tag: SeatTagInfo;
+  records: SeatTradeRecord[];
+  totalBuy: number;
+  totalSell: number;
+  totalNet: number;
+  topStocks: Array<{ code: string; name: string; appearances: number; totalNet: number }>;
+}
+
+export interface InstitutionTradeItem {
+  tradeDate: string;
+  code: string;
+  name: string;
+  closePrice: number;
+  changePercent: number;
+  buyTimes: number;
+  sellTimes: number;
+  buyAmount: number;
+  sellAmount: number;
+  netBuyAmount: number;
+  ratio: number | null;
+  turnoverRate: number | null;
+  explanation: string;
+  d1Return: number | null;
+  d3Return: number | null;
+  d5Return: number | null;
+  d10Return: number | null;
+}
+
+export interface InstitutionTradePage {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: InstitutionTradeItem[];
+}
+
+export interface StockLhbSeatEntry {
+  deptCode: string;
+  deptName: string;
+  buyAmount: number;
+  sellAmount: number;
+  netAmount: number;
+  buyRatio: number | null;
+  sellRatio: number | null;
+  riseProb3d: number | null;
+  tag: SeatTagInfo;
+}
+
+export interface StockLhbDaySnapshot {
+  tradeDate: string;
+  explanation: string;
+  closePrice: number;
+  changePercent: number;
+  buySeats: StockLhbSeatEntry[];
+  sellSeats: StockLhbSeatEntry[];
+  netTotal: number;
+  hotMoneyCount: number;
+  institutionCount: number;
+}
+
+export interface StockLhbHistoryBundle {
+  code: string;
+  days: StockLhbDaySnapshot[];
+}
+
 export interface FinDockApi {
   getPlatform: () => NodeJS.Platform | 'ios' | 'web';
   getAppVersion: () => Promise<string>;
@@ -955,4 +1102,35 @@ export interface FinDockApi {
     pageSize?: number;
     forceRefresh?: boolean;
   }) => Promise<DatasetResult<DailyDataPayload>>;
+
+  // Smart Money: Hot-Money & Institution Seat Tracking
+  getActiveHotMoneySeats: (params?: {
+    category?: SeatCategory | 'all';
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<ActiveHotMoneyPage>>;
+  getSeatReturnRankings: (params?: {
+    cycle?: SeatReturnCycle;
+    onlyKnown?: boolean;
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<SeatReturnRankingPage>>;
+  getSeatTradeHistory: (params: {
+    deptCode: string;
+    deptName: string;
+    limit?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<SeatTradeHistoryBundle>>;
+  getInstitutionTrades: (params?: {
+    page?: number;
+    pageSize?: number;
+    forceRefresh?: boolean;
+  }) => Promise<DatasetResult<InstitutionTradePage>>;
+  getStockLhbSeats: (
+    code: string,
+    forceRefresh?: boolean,
+  ) => Promise<DatasetResult<StockLhbHistoryBundle>>;
 }

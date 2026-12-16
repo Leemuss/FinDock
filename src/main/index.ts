@@ -7,6 +7,8 @@ import {
   DailyDataTab,
   HoldingRecord,
   IndexVerification,
+  SeatCategory,
+  SeatReturnCycle,
   SectorStockSort,
   SecurityAnalysisAsset,
   StockScreenerCriteria,
@@ -18,6 +20,7 @@ import { MarketDataService } from './marketDataService';
 import { RealtimeStreamService } from './realtimeStreamService';
 import { ScreenerAndDailyService } from './screenerAndDailyService';
 import { SecurityAnalysisService } from './securityAnalysisService';
+import { SmartMoneyService } from './smartMoneyService';
 import { StorageService } from './storageService';
 import { createAppTrayIcon } from './trayIcon';
 import { UpdateService } from './updateService';
@@ -36,6 +39,7 @@ let securityAnalysisService: SecurityAnalysisService | null = null;
 let updateService: UpdateService | null = null;
 let realtimeStreamService: RealtimeStreamService | null = null;
 let screenerDailyService: ScreenerAndDailyService | null = null;
+let smartMoneyService: SmartMoneyService | null = null;
 let loadingHotPatch = false;
 
 process.on('uncaughtException', (err) => {
@@ -282,6 +286,7 @@ function registerIpcHandlers(
   updater: UpdateService,
   streamSvc: RealtimeStreamService,
   screenerSvc: ScreenerAndDailyService,
+  smartMoneySvc: SmartMoneyService,
 ): void {
   const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
   ipcMain.handle('app:version', () => updater.getState().currentVersion || app.getVersion());
@@ -540,6 +545,62 @@ function registerIpcHandlers(
       },
     ) => screenerSvc.getDailyMarketData(params),
   );
+
+  // Smart Money: Hot-Money & Institution Seat Tracking
+  ipcMain.handle(
+    'smartMoney:activeSeats',
+    (
+      _e,
+      params?: {
+        category?: SeatCategory | 'all';
+        keyword?: string;
+        page?: number;
+        pageSize?: number;
+        forceRefresh?: boolean;
+      },
+    ) => smartMoneySvc.getActiveHotMoneySeats(params),
+  );
+  ipcMain.handle(
+    'smartMoney:returnRankings',
+    (
+      _e,
+      params?: {
+        cycle?: SeatReturnCycle;
+        onlyKnown?: boolean;
+        page?: number;
+        pageSize?: number;
+        forceRefresh?: boolean;
+      },
+    ) => smartMoneySvc.getSeatReturnRankings(params),
+  );
+  ipcMain.handle(
+    'smartMoney:seatHistory',
+    (
+      _e,
+      params: {
+        deptCode: string;
+        deptName: string;
+        limit?: number;
+        forceRefresh?: boolean;
+      },
+    ) => smartMoneySvc.getSeatTradeHistory(params),
+  );
+  ipcMain.handle(
+    'smartMoney:institutionTrades',
+    (
+      _e,
+      params?: {
+        page?: number;
+        pageSize?: number;
+        forceRefresh?: boolean;
+      },
+    ) => smartMoneySvc.getInstitutionTrades(params),
+  );
+  ipcMain.handle(
+    'smartMoney:stockLhbSeats',
+    (_e, code: string, forceRefresh = false) =>
+      smartMoneySvc.getStockLhbSeats(code, Boolean(forceRefresh)),
+  );
 }
 
 app.on('second-instance', () => {
@@ -563,6 +624,7 @@ app.whenReady().then(() => {
     onStatus: (status) => sendToRenderer('stream:status', status),
   });
   screenerDailyService = new ScreenerAndDailyService(http, logger);
+  smartMoneyService = new SmartMoneyService(http, logger);
 
   registerIpcHandlers(
     storageService,
@@ -573,6 +635,7 @@ app.whenReady().then(() => {
     updateService,
     realtimeStreamService,
     screenerDailyService,
+    smartMoneyService,
   );
 
   powerMonitor.on('suspend', () => realtimeStreamService?.pause());

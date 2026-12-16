@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickChart,
   Check,
@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   AmountUnit,
@@ -75,21 +76,43 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
   const [hotMarket, setHotMarket] = useState<GlobalHotMarket>('us');
   const [searchInput, setSearchInput] = useState('');
   const [suggestions, setSuggestions] = useState<StockSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
 
   const globalIndices = bundle?.indices.data ?? [];
+
+  useEffect(() => {
+    const onDocDown = (e: PointerEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocDown);
+    return () => document.removeEventListener('pointerdown', onDocDown);
+  }, []);
 
   useEffect(() => {
     const q = searchInput.trim();
     if (!q) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
+    let cancelled = false;
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      const list = await window.finDockApi.searchAssets(q).catch(() => []);
-      setSuggestions(list);
-    }, 260);
-    return () => window.clearTimeout(timer);
+      try {
+        const list = await window.finDockApi.searchAssets(q).catch(() => []);
+        if (!cancelled) setSuggestions(list);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 240);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [searchInput]);
 
   const filteredIndices = useMemo(() => {
@@ -164,7 +187,7 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
           flexWrap: 'wrap',
         }}
       >
-        <div className="search-box-wrap" style={{ flex: 1, minWidth: 280 }}>
+        <div className="search-box-wrap" ref={searchWrapRef} style={{ flex: 1, minWidth: 220 }}>
           <Search
             size={14}
             style={{
@@ -173,67 +196,98 @@ export const GlobalMarketView: React.FC<GlobalMarketViewProps> = ({
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--text-muted)',
+              pointerEvents: 'none',
             }}
           />
           <input
             className="input"
-            style={{ paddingLeft: 32 }}
+            style={{ paddingLeft: 32, paddingRight: searchInput ? 30 : 11 }}
             placeholder="全球全市场检索：美股/粉单 (NVDA / LKNCY / 瑞幸)、港股 (00700)、日/韩/台/德/英股、黄金外汇期货、全球股指或 A 股..."
             value={searchInput}
             onFocus={() => setDropdownOpen(true)}
-            onBlur={() => window.setTimeout(() => setDropdownOpen(false), 180)}
             onChange={(e) => {
               setSearchInput(e.target.value);
               setDropdownOpen(true);
             }}
           />
-          {dropdownOpen && suggestions.length > 0 && (
+          {searchInput && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => {
+                setSearchInput('');
+                setSuggestions([]);
+                setDropdownOpen(false);
+              }}
+              style={{
+                position: 'absolute',
+                right: 7,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: 4,
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
+          {dropdownOpen && searchInput.trim().length > 0 && (
             <div className="search-dropdown">
-              {suggestions.map((s) => {
-                const inWl = watchlist.includes(s.identifier);
-                return (
-                  <div
-                    key={s.identifier}
-                    className="search-option"
-                    role="button"
-                    tabIndex={0}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      handleSelectSuggestion(s);
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 12.5 }}>
-                        {s.name}{' '}
-                        <span className="mono text-muted" style={{ fontWeight: 500 }}>
-                          {s.code}
-                        </span>
+              {searching && suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  正在检索全球全市场标的...
+                </div>
+              ) : suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  未找到匹配标的，请检查代码或切换关键词重试
+                </div>
+              ) : (
+                suggestions.map((s) => {
+                  const inWl = watchlist.includes(s.identifier);
+                  return (
+                    <div
+                      key={s.identifier}
+                      className="search-option"
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleSelectSuggestion(s)}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 12.5 }}>
+                          {s.name}{' '}
+                          <span className="mono text-muted" style={{ fontWeight: 500 }}>
+                            {s.code}
+                          </span>
+                        </div>
+                        <div className="text-muted" style={{ fontSize: 11 }}>
+                          {s.marketName} · 点击查看多周期 K 线
+                        </div>
                       </div>
-                      <div className="text-muted" style={{ fontSize: 11 }}>
-                        {s.marketName} · 点击查看多周期 K 线
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span className="badge badge-muted">{s.marketName}</span>
+                        {!isIndexId(s.identifier) && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            disabled={inWl}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onAddWatchlist(s.identifier, s.name);
+                            }}
+                          >
+                            {inWl ? <Check size={12} /> : <Plus size={12} />}
+                            {inWl ? '已自选' : '自选'}
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="badge badge-muted">{s.marketName}</span>
-                      {!isIndexId(s.identifier) && (
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          disabled={inWl}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            void onAddWatchlist(s.identifier, s.name);
-                          }}
-                        >
-                          {inWl ? <Check size={12} /> : <Plus size={12} />}
-                          {inWl ? '已自选' : '自选'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           )}
         </div>

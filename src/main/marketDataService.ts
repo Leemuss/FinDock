@@ -207,6 +207,114 @@ export function parseTencentQuotes(text: string): Array<{ symbol: string; fields
   return rows;
 }
 
+function unescapeUnicodeEscapes(input: string): string {
+  return input.replace(/\\u([0-9a-fA-F]{4})/g, (_m, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+}
+
+/**
+ * Fallback multi-market search parser for Tencent smartbox (`smartbox.gtimg.cn/s3/?v=2&q=...&t=all`).
+ * Format: `v_hint="sh~600519~\u8d35\u5dde\u8305\u53f0~gzmt~GP-A^us~nvda.oq~...~GP"`
+ */
+export function parseTencentSmartbox(raw: string): StockSuggestion[] {
+  const match = raw.match(/v_hint="([^"]*)"/);
+  if (!match || !match[1]) return [];
+  const entries = match[1].split('^');
+  const out: StockSuggestion[] = [];
+  const seen = new Set<string>();
+
+  for (const entry of entries) {
+    const parts = entry.split('~');
+    if (parts.length < 5) continue;
+    const mkt = parts[0].trim().toLowerCase();
+    const rawCode = parts[1].trim();
+    const name = unescapeUnicodeEscapes(parts[2].trim());
+    const pinYin = parts[3].trim().toUpperCase();
+    const kind = parts[4].trim().toUpperCase();
+    if (!rawCode || !name) continue;
+
+    let suggestion: StockSuggestion | null = null;
+    if ((mkt === 'sh' || mkt === 'sz' || mkt === 'bj') && /^\d{6}$/.test(rawCode)) {
+      if (kind === 'ZS') {
+        const emMkt = mkt === 'sh' ? 1 : 0;
+        const id = makeIndexId(`${emMkt}.${rawCode}`);
+        suggestion = {
+          identifier: id,
+          code: rawCode,
+          name,
+          pinYin,
+          marketName: 'A股指数',
+        };
+      } else if (kind === 'ETF' || kind === 'LOF' || kind === 'FJ') {
+        suggestion = {
+          identifier: rawCode,
+          code: rawCode,
+          name,
+          pinYin,
+          marketName: '场内基金',
+        };
+      } else if (kind.startsWith('GP')) {
+        const marketName =
+          mkt === 'bj'
+            ? '京A'
+            : mkt === 'sh'
+              ? rawCode.startsWith('688')
+                ? '科创板'
+                : '沪A'
+              : rawCode.startsWith('30')
+                ? '创业板'
+                : '深A';
+        suggestion = {
+          identifier: rawCode,
+          code: rawCode,
+          name,
+          pinYin,
+          marketName,
+        };
+      }
+    } else if (mkt === 'jj' && /^\d{6}$/.test(rawCode)) {
+      suggestion = {
+        identifier: makeMutualFundId(rawCode),
+        code: rawCode,
+        name,
+        pinYin,
+        marketName: '场外基金',
+      };
+    } else if (mkt === 'hk' && /^\d{5}$/.test(rawCode)) {
+      const id = makeGlobalStockId(116, rawCode);
+      suggestion = {
+        identifier: id,
+        code: rawCode,
+        name,
+        pinYin,
+        marketName: '港股',
+      };
+    } else if (mkt === 'us') {
+      const dot = rawCode.indexOf('.');
+      const ticker = (dot >= 0 ? rawCode.slice(0, dot) : rawCode).toUpperCase();
+      const suffix = dot >= 0 ? rawCode.slice(dot + 1).toLowerCase() : 'oq';
+      if (!ticker) continue;
+      const emMkt = suffix === 'n' ? 106 : suffix === 'am' ? 107 : suffix === 'pk' ? 153 : 105;
+      const id = makeGlobalStockId(emMkt, ticker);
+      suggestion = {
+        identifier: id,
+        code: ticker,
+        name,
+        pinYin,
+        marketName: emMkt === 153 ? '美股粉单' : '美股',
+      };
+    }
+
+    if (suggestion && normalizeAssetIdentifier(suggestion.identifier) && !seen.has(suggestion.identifier)) {
+      seen.add(suggestion.identifier);
+      out.push(suggestion);
+      if (out.length >= 20) break;
+    }
+  }
+  return out;
+}
+
 export function parseRssItems(xml: string, feed: RssFeedDef): MarketNewsItem[] {
   const items: MarketNewsItem[] = [];
   const itemMatches = xml.matchAll(/<item\b[\s\S]*?<\/item>/gi);
@@ -2035,7 +2143,10 @@ export class MarketDataService {
           }
           return list;
         })
-        .catch(() => [] as StockSuggestion[]),
+        .catch((err) => {
+          this.logger.warn('market.search', `Eastmoney codetable search fallback triggered: ${String(err)}`);
+          return [] as StockSuggestion[];
+        }),
       this.http
         .getJson<Record<string, unknown>>(
           `https://fundsuggest.eastmoney.com/FundSearch/api/FundSearchAPI.ashx?m=1&key=${encoded}`,
@@ -2062,9 +2173,23 @@ export class MarketDataService {
         .catch(() => [] as StockSuggestion[]),
     ]);
 
+    let tencentFallback: StockSuggestion[] = [];
+    if (codetableResults.length === 0) {
+      tencentFallback = await this.http
+        .getText(`https://smartbox.gtimg.cn/s3/?v=2&q=${encoded}&t=all`, {
+          referer: 'https://gu.qq.com/',
+          timeoutMs: 6000,
+        })
+        .then((raw) => parseTencentSmartbox(raw))
+        .catch((err) => {
+          this.logger.warn('market.search', `Tencent smartbox fallback failed: ${String(err)}`);
+          return [] as StockSuggestion[];
+        });
+    }
+
     const seen = new Set<string>();
     const combined: StockSuggestion[] = [];
-    for (const item of [...codetableResults, ...fundResults]) {
+    for (const item of [...codetableResults, ...tencentFallback, ...fundResults]) {
       if (!seen.has(item.identifier)) {
         seen.add(item.identifier);
         combined.push(item);

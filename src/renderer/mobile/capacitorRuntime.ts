@@ -14,11 +14,12 @@ import { IndexAnalysisService } from '../../main/indexAnalysisService';
 import { MarketDataService } from '../../main/marketDataService';
 import { ScreenerAndDailyService } from '../../main/screenerAndDailyService';
 import { SecurityAnalysisService } from '../../main/securityAnalysisService';
+import { SmartMoneyService } from '../../main/smartMoneyService';
 import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.5.0';
+const MOBILE_APP_VERSION = '1.6.0';
 
 export function base64ToBytes(b64: string): Uint8Array {
   const cleaned = b64.replace(/\s+/g, '');
@@ -49,6 +50,56 @@ function normalizeHeaders(input?: HeadersInit): Record<string, string> {
   return out;
 }
 
+export function decodeCapacitorHttpBody(data: unknown): Uint8Array {
+  if (typeof data === 'string') {
+    const trimmed = data.trimStart();
+    const looksPlainText =
+      trimmed.startsWith('{') ||
+      trimmed.startsWith('[') ||
+      trimmed.startsWith('<') ||
+      trimmed.startsWith('v_') ||
+      trimmed.startsWith('jsonpgz(') ||
+      trimmed.startsWith('jQuery');
+    if (!looksPlainText) {
+      const compact = data.replace(/\s+/g, '');
+      if (
+        compact.length > 0 &&
+        compact.length % 4 === 0 &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(compact)
+      ) {
+        try {
+          return base64ToBytes(compact);
+        } catch {
+          // Fall through to UTF-8 text encoding
+        }
+      }
+    }
+    return new TextEncoder().encode(data);
+  }
+  if (data instanceof ArrayBuffer) {
+    return new Uint8Array(data);
+  }
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return new TextEncoder().encode(JSON.stringify(data ?? ''));
+}
+
+export function buildSafeResponseHeaders(raw: unknown): Headers {
+  const respHeaders = new Headers();
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (!k || k === 'null' || k.startsWith(':') || v === undefined || v === null) continue;
+      try {
+        respHeaders.set(k, String(v));
+      } catch {
+        // Ignore non-standard or non-ISO-8859-1 Android HttpURLConnection header fields
+      }
+    }
+  }
+  return respHeaders;
+}
+
 /**
  * Native Android HTTP adapter via CapacitorHttp (runs in Android HttpURLConnection,
  * bypassing browser CORS while preserving custom Referer/User-Agent and raw GBK/UTF-8 bytes).
@@ -68,27 +119,8 @@ export function createCapacitorFetch(): FetchLike {
       readTimeout: 12_000,
     });
 
-    let bytes: Uint8Array;
-    if (typeof res.data === 'string') {
-      try {
-        bytes = base64ToBytes(res.data);
-      } catch {
-        bytes = new TextEncoder().encode(res.data);
-      }
-    } else if (res.data instanceof ArrayBuffer) {
-      bytes = new Uint8Array(res.data);
-    } else if (ArrayBuffer.isView(res.data)) {
-      bytes = new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
-    } else {
-      bytes = new TextEncoder().encode(JSON.stringify(res.data ?? ''));
-    }
-
-    const respHeaders = new Headers();
-    if (res.headers && typeof res.headers === 'object') {
-      for (const [k, v] of Object.entries(res.headers)) {
-        if (v !== undefined && v !== null) respHeaders.set(k, String(v));
-      }
-    }
+    const bytes = decodeCapacitorHttpBody(res.data);
+    const respHeaders = buildSafeResponseHeaders(res.headers);
 
     const bufferCopy = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(bufferCopy).set(bytes);
@@ -176,6 +208,7 @@ export function installMobileFinDockApi(): void {
   const screener = new ScreenerAndDailyService(http, loggerAsDesktop);
   const indexSvc = new IndexAnalysisService(http, storageAsDesktop, loggerAsDesktop);
   const securitySvc = new SecurityAnalysisService(http, storageAsDesktop, loggerAsDesktop);
+  const smartMoney = new SmartMoneyService(http, loggerAsDesktop);
 
   // Lightweight 3-second single-focus realtime poll (auto-paused in background)
   const quoteListeners = new Set<(tick: RealtimeQuoteTick) => void>();
@@ -440,6 +473,12 @@ export function installMobileFinDockApi(): void {
     getStockCapitalFlow: (code, force = false) => screener.getStockCapitalFlow(code, force),
     screenStocks: (criteria, force = false) => screener.screenStocks(criteria, force),
     getDailyMarketData: (params) => screener.getDailyMarketData(params),
+
+    getActiveHotMoneySeats: (params) => smartMoney.getActiveHotMoneySeats(params),
+    getSeatReturnRankings: (params) => smartMoney.getSeatReturnRankings(params),
+    getSeatTradeHistory: (params) => smartMoney.getSeatTradeHistory(params),
+    getInstitutionTrades: (params) => smartMoney.getInstitutionTrades(params),
+    getStockLhbSeats: (code, force = false) => smartMoney.getStockLhbSeats(code, force),
   };
 
   window.finDockApi = api;

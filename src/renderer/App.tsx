@@ -6,6 +6,7 @@ import {
   Compass,
   Database,
   Filter,
+  Flame,
   Globe,
   LineChart,
   Minus,
@@ -55,6 +56,7 @@ import { NewsView } from './components/NewsView';
 import { SectorDetailView } from './components/SectorDetailView';
 import { SecurityAnalysisView } from './components/SecurityAnalysisView';
 import { SettingsView } from './components/SettingsView';
+import { SmartMoneyView } from './components/SmartMoneyView';
 import { StockQuickLookModal } from './components/StockQuickLookModal';
 import { StockScreenerView } from './components/StockScreenerView';
 import { UpdateModal } from './components/UpdateModal';
@@ -140,6 +142,14 @@ const NAV_ITEMS: ReadonlyArray<{
     icon: Database,
   },
   {
+    key: 'smart-money',
+    label: '游资追踪',
+    subtitle: '每日活跃游资、营业部历史胜率回测、机构专用席位与个股龙虎榜轨迹穿透',
+    section: 'screener',
+    shortcut: 'Y',
+    icon: Flame,
+  },
+  {
     key: 'index-analysis',
     label: '指数分析',
     subtitle: '中证红利全收益与全球核验基准 · 对数回归通道 (±1.5σ)',
@@ -187,7 +197,7 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.5.0');
+  const [appVersion, setAppVersion] = useState('1.6.0');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -331,7 +341,7 @@ export const App: React.FC = () => {
         window.finDockApi.getSettings(),
         window.finDockApi.getWatchlist(),
         window.finDockApi.getHoldings(),
-        window.finDockApi.getAppVersion().catch(() => '1.5.0'),
+        window.finDockApi.getAppVersion().catch(() => '1.6.0'),
         window.finDockApi.isWindowMaximized().catch(() => false),
         window.finDockApi.getUpdateState().catch(() => null),
         window.finDockApi.getRealtimeStatus().catch(() => null),
@@ -569,7 +579,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
-      const matched = NAV_ITEMS.find((item) => item.shortcut === e.key);
+      const matched = NAV_ITEMS.find(
+        (item) => item.shortcut.toLowerCase() === e.key.toLowerCase(),
+      );
       if (matched) {
         e.preventDefault();
         setActiveFundDetailId(null);
@@ -1024,6 +1036,14 @@ export const App: React.FC = () => {
               amountUnit={settings.amountUnit}
               onInspectStock={handleOpenQuickLook}
               onAddWatchlist={handleAddWatchlistFromGlobal}
+            />
+          )}
+
+          {page === 'smart-money' && (
+            <SmartMoneyView
+              amountUnit={settings.amountUnit}
+              onInspectStock={handleOpenQuickLook}
+              onToast={showToast}
             />
           )}
 

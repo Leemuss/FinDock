@@ -5,6 +5,7 @@ import {
   Compass,
   Database,
   Filter,
+  Flame,
   Globe,
   LayoutGrid,
   LineChart,
@@ -47,6 +48,7 @@ const MORE_MOBILE_PAGES: ReadonlyArray<{
   desc: string;
   icon: React.ComponentType<{ size?: number | string }>;
 }> = [
+  { key: 'smart-money', label: '游资追踪', desc: '活跃游资、胜率回测与机构席位', icon: Flame },
   { key: 'global', label: '全球市场', desc: '27 国际股指与美港股', icon: Globe },
   { key: 'news', label: '实时消息', desc: '7×24 财经快讯聚合', icon: Newspaper },
   { key: 'indices', label: '指数行情', desc: '37 股指 14 周期 K 线', icon: CandlestickChart },

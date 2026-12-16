@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Crosshair, Layers, RefreshCw, Search } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Crosshair, Layers, RefreshCw, Search, X } from 'lucide-react';
 import {
   IndexAnalysisPeriod,
   IndexAnalysisRange,
@@ -58,8 +58,10 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SecurityAnalysisAsset[]>([]);
+  const [searching, setSearching] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState(0);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedAsset, setSelectedAsset] = useState<SecurityAnalysisAsset | null>(null);
   const [snapshot, setSnapshot] = useState<SecurityAnalysisSnapshot | null>(null);
@@ -77,23 +79,43 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
   const [localEndDate, setLocalEndDate] = useState('');
   const [pickingAnchor, setPickingAnchor] = useState(false);
 
+  useEffect(() => {
+    const onDocDown = (e: PointerEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocDown);
+    return () => document.removeEventListener('pointerdown', onDocDown);
+  }, []);
+
   // Debounced search
   useEffect(() => {
     const q = query.trim();
     if (!q) {
       setSearchResults([]);
+      setSearching(false);
       return;
     }
+    let cancelled = false;
+    setSearching(true);
     const timer = window.setTimeout(async () => {
       try {
         const res = await window.finDockApi.searchSecurityAnalysis(q);
-        setSearchResults(res.assets);
-        setHighlightIdx(0);
+        if (!cancelled) {
+          setSearchResults(res.assets);
+          setHighlightIdx(0);
+        }
       } catch {
-        setSearchResults([]);
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearching(false);
       }
-    }, 280);
-    return () => window.clearTimeout(timer);
+    }, 240);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [query]);
 
   // Cancel picking anchor on Escape
@@ -166,7 +188,7 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Search Bar */}
       <div className="card-tight" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div className="search-box-wrap" style={{ flex: 1, minWidth: 260 }}>
+        <div className="search-box-wrap" ref={searchWrapRef} style={{ flex: 1, minWidth: 220 }}>
           <Search
             size={14}
             style={{
@@ -175,11 +197,12 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--text-muted)',
+              pointerEvents: 'none',
             }}
           />
           <input
             className="input"
-            style={{ paddingLeft: 32 }}
+            style={{ paddingLeft: 32, paddingRight: query ? 30 : 11 }}
             placeholder="搜索 A 股、美股/粉单 (NVDA/LKNCY)、港股 (00700)、日/韩/台/德/英股、ETF 或场外基金..."
             value={query}
             onFocus={() => setDropdownOpen(true)}
@@ -204,10 +227,44 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
               }
             }}
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => {
+                setQuery('');
+                setSearchResults([]);
+                setDropdownOpen(false);
+              }}
+              style={{
+                position: 'absolute',
+                right: 7,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: 4,
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
 
-          {dropdownOpen && searchResults.length > 0 && (
+          {dropdownOpen && query.trim().length > 0 && (
             <div className="search-dropdown">
-              {searchResults.map((asset, idx) => (
+              {searching && searchResults.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  正在检索标的历史通道...
+                </div>
+              ) : searchResults.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  未找到匹配的个股、ETF 或场外基金
+                </div>
+              ) : (
+                searchResults.map((asset, idx) => (
                 <button
                   key={asset.key}
                   type="button"
@@ -248,9 +305,10 @@ export const SecurityAnalysisView: React.FC<SecurityAnalysisViewProps> = ({
                               : asset.kind === 'ListedFund'
                                 ? '场内基金 · 前复权'
                                 : `${asset.market === 'Shanghai' ? '沪A' : asset.market === 'Shenzhen' ? '深A' : '京A'} · 前复权`}
-                  </span>
-                </button>
-              ))}
+                    </span>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

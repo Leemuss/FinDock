@@ -6,8 +6,10 @@ import {
   IntradayFlowPoint,
   StockCapitalFlowSnapshot,
   StockDealsSnapshot,
+  StockLhbHistoryBundle,
 } from '../../shared/types';
 import { isGlobalStockId, isIndexId, isMutualFundId } from '../../shared/domain/assetIdentifier';
+import { SEAT_CATEGORY_META, shortenSeatName } from '../../shared/domain/hotMoneySeats';
 import { getAshareTradingSession } from '../../shared/domain/marketBreadth';
 import {
   changeClass,
@@ -25,7 +27,7 @@ interface IntradayOrderFlowPanelProps {
   compact?: boolean;
 }
 
-type FlowPanelTab = 'deals' | 'capital-flow';
+type FlowPanelTab = 'deals' | 'capital-flow' | 'lhb-seats';
 
 function readCssVar(name: string, fallback: string): string {
   const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -259,6 +261,8 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
   const [largeOnly, setLargeOnly] = useState(false);
   const [dealsRes, setDealsRes] = useState<DatasetResult<StockDealsSnapshot> | null>(null);
   const [flowRes, setFlowRes] = useState<DatasetResult<StockCapitalFlowSnapshot> | null>(null);
+  const [lhbRes, setLhbRes] = useState<DatasetResult<StockLhbHistoryBundle> | null>(null);
+  const [lhbDateIdx, setLhbDateIdx] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const loadData = useCallback(
@@ -269,9 +273,13 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
         if (tab === 'deals') {
           const res = await window.finDockApi.getStockDeals(code, 80, force);
           setDealsRes(res);
-        } else if (!isGlobal) {
+        } else if (tab === 'capital-flow' && !isGlobal) {
           const res = await window.finDockApi.getStockCapitalFlow(code, force);
           setFlowRes(res);
+        } else if (tab === 'lhb-seats' && !isGlobal) {
+          const res = await window.finDockApi.getStockLhbSeats(code, force);
+          setLhbRes(res);
+          setLhbDateIdx(0);
         }
       } finally {
         setLoading(false);
@@ -281,7 +289,7 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
   );
 
   useEffect(() => {
-    if (isGlobal && tab === 'capital-flow') {
+    if (isGlobal && (tab === 'capital-flow' || tab === 'lhb-seats')) {
       setTab('deals');
       return;
     }
@@ -335,13 +343,22 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
               分时成交明细 (手数/金额)
             </button>
             {!isGlobal && (
-              <button
-                type="button"
-                className={`segmented-btn ${tab === 'capital-flow' ? 'active' : ''}`}
-                onClick={() => setTab('capital-flow')}
-              >
-                主力资金流 (超大单/大单)
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={`segmented-btn ${tab === 'capital-flow' ? 'active' : ''}`}
+                  onClick={() => setTab('capital-flow')}
+                >
+                  主力资金流
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${tab === 'lhb-seats' ? 'active' : ''}`}
+                  onClick={() => setTab('lhb-seats')}
+                >
+                  龙虎榜席位
+                </button>
+              </>
             )}
           </div>
 
@@ -359,10 +376,18 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {(tab === 'deals' ? dealsRes?.meta.observedAt : flowRes?.meta.observedAt) && (
+          {(tab === 'deals'
+            ? dealsRes?.meta.observedAt
+            : tab === 'capital-flow'
+              ? flowRes?.meta.observedAt
+              : lhbRes?.meta.observedAt) && (
             <span className="text-muted tabular" style={{ fontSize: 11 }}>
               {formatClockTime(
-                tab === 'deals' ? dealsRes?.meta.observedAt : flowRes?.meta.observedAt,
+                tab === 'deals'
+                  ? dealsRes?.meta.observedAt
+                  : tab === 'capital-flow'
+                    ? flowRes?.meta.observedAt
+                    : lhbRes?.meta.observedAt,
               )}
             </span>
           )}
@@ -495,7 +520,7 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
             </div>
           )}
         </>
-      ) : (
+      ) : tab === 'capital-flow' ? (
         <>
           {loading && !flow ? (
             <div className="empty-state" style={{ padding: '26px 12px' }}>
@@ -601,6 +626,157 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
                 </div>
               )}
             </div>
+          )}
+        </>
+      ) : (
+        <>
+          {loading && !lhbRes ? (
+            <div className="empty-state" style={{ padding: '26px 12px' }}>
+              <RefreshCw size={15} className="spin" />
+              <span>正在加载个股近期龙虎榜席位...</span>
+            </div>
+          ) : !lhbRes || lhbRes.data.days.length === 0 ? (
+            <div className="empty-state" style={{ padding: '24px 12px' }}>
+              <span>该标的近期未登上交易所龙虎榜（或暂无公开席位明细）</span>
+            </div>
+          ) : (
+            (() => {
+              const activeDay = lhbRes.data.days[Math.min(lhbDateIdx, lhbRes.data.days.length - 1)];
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      {lhbRes.data.days.map((d, idx) => (
+                        <button
+                          key={d.tradeDate}
+                          type="button"
+                          className={`market-chart-mini-pill tabular ${idx === lhbDateIdx ? 'active' : ''}`}
+                          onClick={() => setLhbDateIdx(idx)}
+                        >
+                          {d.tradeDate}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="tabular" style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                      <span>
+                        席位净额{' '}
+                        <strong className={changeClass(activeDay.netTotal)}>
+                          {formatAmount(activeDay.netTotal, amountUnit, true)}
+                        </strong>
+                      </span>
+                      {activeDay.hotMoneyCount > 0 && (
+                        <span className="badge badge-rise">游资 {activeDay.hotMoneyCount} 席</span>
+                      )}
+                      {activeDay.institutionCount > 0 && (
+                        <span className="badge badge-accent">机构 {activeDay.institutionCount} 席</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {activeDay.explanation && (
+                    <div className="text-muted" style={{ fontSize: 11.5 }}>
+                      上榜原因：{activeDay.explanation}
+                    </div>
+                  )}
+
+                  <div className="lhb-seats-grid">
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 650, color: 'var(--rise)', marginBottom: 6 }}>
+                        买入前五席位
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>营业部 / 标签</th>
+                              <th className="text-right">买入额</th>
+                              <th className="text-right">卖出额</th>
+                              <th className="text-right">净买额</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {activeDay.buySeats.map((s, idx) => (
+                              <tr key={`buy-${s.deptCode}-${idx}`}>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                    {s.tag.isKnown && (
+                                      <span className={`badge ${SEAT_CATEGORY_META[s.tag.category].badgeClass}`}>
+                                        {s.tag.label}
+                                      </span>
+                                    )}
+                                    <span style={{ fontSize: 12 }}>{shortenSeatName(s.deptName)}</span>
+                                  </div>
+                                </td>
+                                <td className="text-right tabular text-rise">
+                                  {formatAmount(s.buyAmount, amountUnit)}
+                                </td>
+                                <td className="text-right tabular text-fall">
+                                  {formatAmount(s.sellAmount, amountUnit)}
+                                </td>
+                                <td className={`text-right tabular ${changeClass(s.netAmount)}`} style={{ fontWeight: 600 }}>
+                                  {formatAmount(s.netAmount, amountUnit, true)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 12, fontWeight: 650, color: 'var(--fall)', marginBottom: 6 }}>
+                        卖出前五席位
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>营业部 / 标签</th>
+                              <th className="text-right">买入额</th>
+                              <th className="text-right">卖出额</th>
+                              <th className="text-right">净买额</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {activeDay.sellSeats.map((s, idx) => (
+                              <tr key={`sell-${s.deptCode}-${idx}`}>
+                                <td>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                                    {s.tag.isKnown && (
+                                      <span className={`badge ${SEAT_CATEGORY_META[s.tag.category].badgeClass}`}>
+                                        {s.tag.label}
+                                      </span>
+                                    )}
+                                    <span style={{ fontSize: 12 }}>{shortenSeatName(s.deptName)}</span>
+                                  </div>
+                                </td>
+                                <td className="text-right tabular text-rise">
+                                  {formatAmount(s.buyAmount, amountUnit)}
+                                </td>
+                                <td className="text-right tabular text-fall">
+                                  {formatAmount(s.sellAmount, amountUnit)}
+                                </td>
+                                <td className={`text-right tabular ${changeClass(s.netAmount)}`} style={{ fontWeight: 600 }}>
+                                  {formatAmount(s.netAmount, amountUnit, true)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           )}
         </>
       )}

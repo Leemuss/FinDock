@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -8,6 +8,7 @@ import {
   Search,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   AdjustMode,
@@ -84,7 +85,9 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
 }) => {
   const [searchInput, setSearchInput] = useState('');
   const [suggestions, setSuggestions] = useState<StockSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const searchWrapRef = useRef<HTMLDivElement | null>(null);
 
   const [period, setPeriod] = useState<ChartPeriodKey>('day');
   const [candles, setCandles] = useState<Candle[]>([]);
@@ -100,16 +103,36 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   const activeMeta = activeCode ? getAssetMarketMeta(activeCode) : null;
 
   useEffect(() => {
+    const onDocDown = (e: PointerEvent) => {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocDown);
+    return () => document.removeEventListener('pointerdown', onDocDown);
+  }, []);
+
+  useEffect(() => {
     const q = searchInput.trim();
     if (!q) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
+    let cancelled = false;
+    setSearching(true);
     const timer = window.setTimeout(async () => {
-      const list = await window.finDockApi.searchAssets(q).catch(() => []);
-      setSuggestions(list);
-    }, 260);
-    return () => window.clearTimeout(timer);
+      try {
+        const list = await window.finDockApi.searchAssets(q).catch(() => []);
+        if (!cancelled) setSuggestions(list);
+      } finally {
+        if (!cancelled) setSearching(false);
+      }
+    }, 240);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [searchInput]);
 
   const loadChart = useCallback(
@@ -224,7 +247,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
     <div className="split-layout">
       {/* Left Pane: Search + Watchlist List */}
       <div className="card-tight" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="search-box-wrap">
+        <div className="search-box-wrap" ref={searchWrapRef}>
           <Search
             size={13.5}
             style={{
@@ -233,11 +256,12 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--text-muted)',
+              pointerEvents: 'none',
             }}
           />
           <input
             className="input input-sm"
-            style={{ paddingLeft: 29 }}
+            style={{ paddingLeft: 29, paddingRight: searchInput ? 28 : 10 }}
             placeholder="搜索 A股 / 美股 / 港股 / 指数 / 基金..."
             value={searchInput}
             onFocus={() => setDropdownOpen(true)}
@@ -246,24 +270,59 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
               setDropdownOpen(true);
             }}
           />
-          {dropdownOpen && suggestions.length > 0 && (
+          {searchInput && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={() => {
+                setSearchInput('');
+                setSuggestions([]);
+                setDropdownOpen(false);
+              }}
+              style={{
+                position: 'absolute',
+                right: 6,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: 3,
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
+          {dropdownOpen && searchInput.trim().length > 0 && (
             <div className="search-dropdown">
-              {suggestions.map((s) => (
-                <button
-                  key={s.identifier}
-                  type="button"
-                  className="search-option"
-                  onClick={() => void handleAddAsset(s.identifier, s.name)}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 12.5 }}>{s.name}</div>
-                    <div className="mono text-muted" style={{ fontSize: 11 }}>
-                      {s.code} · {s.marketName}
+              {searching && suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  正在检索行情标的...
+                </div>
+              ) : suggestions.length === 0 ? (
+                <div className="text-muted" style={{ padding: '10px 12px', fontSize: 12 }}>
+                  未找到匹配标的，可尝试输入 6 位代码或拼音缩写
+                </div>
+              ) : (
+                suggestions.map((s) => (
+                  <button
+                    key={s.identifier}
+                    type="button"
+                    className="search-option"
+                    onClick={() => void handleAddAsset(s.identifier, s.name)}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 12.5 }}>{s.name}</div>
+                      <div className="mono text-muted" style={{ fontSize: 11 }}>
+                        {s.code} · {s.marketName}
+                      </div>
                     </div>
-                  </div>
-                  <Plus size={14} style={{ color: 'var(--accent)' }} />
-                </button>
-              ))}
+                    <Plus size={14} style={{ color: 'var(--accent)' }} />
+                  </button>
+                ))
+              )}
             </div>
           )}
         </div>

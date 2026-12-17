@@ -28,6 +28,18 @@ interface IntradayOrderFlowPanelProps {
 }
 
 type FlowPanelTab = 'deals' | 'capital-flow' | 'lhb-seats';
+type CapitalFlowRangeKey = '5d' | '30d' | '120d' | 'all';
+
+const CAPITAL_FLOW_RANGE_OPTIONS: ReadonlyArray<{
+  key: CapitalFlowRangeKey;
+  label: string;
+  limit: number;
+}> = [
+  { key: '5d', label: '近5日', limit: 5 },
+  { key: '30d', label: '近30日', limit: 30 },
+  { key: '120d', label: '近半年', limit: 120 },
+  { key: 'all', label: '近1年', limit: 365 },
+];
 
 function readCssVar(name: string, fallback: string): string {
   const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -258,6 +270,7 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
   const isGlobal = isGlobalStockId(code);
 
   const [tab, setTab] = useState<FlowPanelTab>('deals');
+  const [flowRange, setFlowRange] = useState<CapitalFlowRangeKey>('5d');
   const [largeOnly, setLargeOnly] = useState(false);
   const [dealsRes, setDealsRes] = useState<DatasetResult<StockDealsSnapshot> | null>(null);
   const [flowRes, setFlowRes] = useState<DatasetResult<StockCapitalFlowSnapshot> | null>(null);
@@ -314,6 +327,15 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
 
   const flow = flowRes?.data;
   const latestFlow = flow?.latest ?? null;
+  const visibleDailyFlow = useMemo(() => {
+    const all = flow?.daily ?? [];
+    const opt = CAPITAL_FLOW_RANGE_OPTIONS.find((o) => o.key === flowRange);
+    return opt ? all.slice(0, opt.limit) : all;
+  }, [flow, flowRange]);
+  const windowMainSum = useMemo(
+    () => visibleDailyFlow.reduce((acc, r) => acc + (Number.isFinite(r.main) ? r.main : 0), 0),
+    [visibleDailyFlow],
+  );
   const buyTotal = deals?.buyAmount ?? 0;
   const sellTotal = deals?.sellAmount ?? 0;
   const totalSide = buyTotal + sellTotal;
@@ -586,43 +608,93 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
               )}
 
               {flow.daily.length > 0 && (
-                <div style={{ overflowX: 'auto' }}>
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>日期</th>
-                        <th className="text-right">收盘价</th>
-                        <th className="text-right">涨跌幅</th>
-                        <th className="text-right">主力净流入</th>
-                        <th className="text-right">超大单</th>
-                        <th className="text-right">大单</th>
-                        <th className="text-right">主力净占比</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {flow.daily.map((row) => (
-                        <tr key={row.date}>
-                          <td className="mono text-secondary">{row.date}</td>
-                          <td className="text-right tabular">{formatPrice(row.close)}</td>
-                          <td className={`text-right tabular ${changeClass(row.changePercent)}`}>
-                            {formatPercent(row.changePercent)}
-                          </td>
-                          <td className={`text-right tabular ${changeClass(row.main)}`} style={{ fontWeight: 650 }}>
-                            {formatAmount(row.main, amountUnit, true)}
-                          </td>
-                          <td className={`text-right tabular ${changeClass(row.superLarge)}`}>
-                            {formatAmount(row.superLarge, amountUnit, true)}
-                          </td>
-                          <td className={`text-right tabular ${changeClass(row.large)}`}>
-                            {formatAmount(row.large, amountUnit, true)}
-                          </td>
-                          <td className={`text-right tabular ${changeClass(row.mainRatio)}`}>
-                            {row.mainRatio !== null ? formatPercent(row.mainRatio) : '--'}
-                          </td>
-                        </tr>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    <div className="segmented">
+                      {CAPITAL_FLOW_RANGE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          className={`segmented-btn ${flowRange === opt.key ? 'active' : ''}`}
+                          onClick={() => setFlowRange(opt.key)}
+                        >
+                          {opt.label}
+                        </button>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                    <div
+                      className="tabular text-muted"
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, flexWrap: 'wrap' }}
+                    >
+                      <span>
+                        显示 {visibleDailyFlow.length}/{flow.daily.length} 个交易日
+                        {visibleDailyFlow.length > 1
+                          ? `（${visibleDailyFlow[visibleDailyFlow.length - 1].date} ~ ${visibleDailyFlow[0].date}）`
+                          : ''}
+                      </span>
+                      <span>
+                        区间主力合计{' '}
+                        <strong className={changeClass(windowMainSum)}>
+                          {formatAmount(windowMainSum, amountUnit, true)}
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      overflowX: 'auto',
+                      maxHeight: flowRange === '5d' ? undefined : 340,
+                      overflowY: flowRange === '5d' ? 'visible' : 'auto',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                  >
+                    <table className="data-table">
+                      <thead style={{ position: 'sticky', top: 0, zIndex: 2, background: 'var(--bg-surface)' }}>
+                        <tr>
+                          <th>日期</th>
+                          <th className="text-right">收盘价</th>
+                          <th className="text-right">涨跌幅</th>
+                          <th className="text-right">主力净流入</th>
+                          <th className="text-right">超大单</th>
+                          <th className="text-right">大单</th>
+                          <th className="text-right">主力净占比</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleDailyFlow.map((row) => (
+                          <tr key={row.date}>
+                            <td className="mono text-secondary">{row.date}</td>
+                            <td className="text-right tabular">{formatPrice(row.close)}</td>
+                            <td className={`text-right tabular ${changeClass(row.changePercent)}`}>
+                              {formatPercent(row.changePercent)}
+                            </td>
+                            <td className={`text-right tabular ${changeClass(row.main)}`} style={{ fontWeight: 650 }}>
+                              {formatAmount(row.main, amountUnit, true)}
+                            </td>
+                            <td className={`text-right tabular ${changeClass(row.superLarge)}`}>
+                              {formatAmount(row.superLarge, amountUnit, true)}
+                            </td>
+                            <td className={`text-right tabular ${changeClass(row.large)}`}>
+                              {formatAmount(row.large, amountUnit, true)}
+                            </td>
+                            <td className={`text-right tabular ${changeClass(row.mainRatio)}`}>
+                              {row.mainRatio !== null ? formatPercent(row.mainRatio) : '--'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>

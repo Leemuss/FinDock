@@ -18,6 +18,7 @@ import {
   isTransientStreamError,
   shouldForceCloseEastMoneyConnection,
 } from '../../renderer/mobile/capacitorRuntime';
+import { selectHotBundleAsset } from '../../shared/domain/versionCheck';
 
 function createMemoryStore(): KeyValueStore {
   const map = new Map<string, string>();
@@ -181,5 +182,31 @@ describe('Mobile Runtime & Zero-Node Core Compatibility', () => {
       'utf8',
     );
     expect(netSecXml).toContain('cleartextTrafficPermitted="true"');
+
+    // Android native hot-update plugin registration, SHA-256 verification & boot crash-loop guard
+    const mainAct = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/java/com/findock/app/MainActivity.java'),
+      'utf8',
+    );
+    expect(mainAct).toContain('FinDockHotUpdatePlugin.guardBootBeforeBridge(this)');
+    expect(mainAct).toContain('registerPlugin(FinDockHotUpdatePlugin.class)');
+
+    const hotJava = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        'android/app/src/main/java/com/findock/app/FinDockHotUpdatePlugin.java',
+      ),
+      'utf8',
+    );
+    expect(hotJava).toContain('MessageDigest.getInstance("SHA-256")');
+    expect(hotJava).toContain('bridge.setServerBasePath');
+    expect(hotJava).toContain('bridge.setServerAssetPath');
+    expect(hotJava).toContain('isSafeRelativePath');
+
+    const pickedHot = selectHotBundleAsset([
+      { name: 'FinDock-1.6.8-android.apk', browser_download_url: 'https://x/a.apk', size: 3000000 },
+      { name: 'findock-hot-bundle-1.6.8.json.gz', browser_download_url: 'https://x/hot.json.gz', size: 280000 },
+    ]);
+    expect(pickedHot?.name).toBe('findock-hot-bundle-1.6.8.json.gz');
   });
 });

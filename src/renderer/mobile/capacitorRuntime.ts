@@ -9,7 +9,7 @@ import {
   UpdateState,
 } from '../../shared/types';
 import { isMutualFundId } from '../../shared/domain/assetIdentifier';
-import { CloudGatewayClient } from '../../shared/domain/cloudGateway';
+import { CloudGatewayClient, normalizeCloudGatewayUrl } from '../../shared/domain/cloudGateway';
 import {
   compareVersions,
   FINDOCK_LATEST_RELEASE_API,
@@ -18,7 +18,9 @@ import {
   NormalizedReleaseInfo,
   parseGitHubReleasePayload,
   parseStaticVersionManifest,
+  ReleaseAssetDescriptor,
   selectAndroidApkAsset,
+  selectHotBundleAsset,
 } from '../../shared/domain/versionCheck';
 import { FetchLike, HttpClient } from '../../main/httpClient';
 import { IndexAnalysisService } from '../../main/indexAnalysisService';
@@ -30,7 +32,39 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.7';
+const MOBILE_APP_VERSION = '1.6.8';
+
+interface FinDockHotUpdateNativePlugin {
+  getStatus(): Promise<{
+    coreVersion: string;
+    activeHotVersion: string | null;
+    stagedHotVersion: string | null;
+    serverBasePath: string | null;
+  }>;
+  confirmBoot(): Promise<{ confirmed: boolean }>;
+  downloadAndStageHotBundle(options: {
+    url: string;
+    authHeader?: string;
+  }): Promise<{
+    version: string;
+    minCoreVersion: string;
+    sha256: string;
+    fileCount: number;
+    path: string;
+  }>;
+  applyHotBundle(): Promise<{ applied: boolean; version: string }>;
+  rollbackHotBundle(): Promise<{ rolledBack: boolean; coreVersion: string }>;
+  addListener(
+    eventName: 'hotUpdateProgress',
+    listenerFunc: (data: {
+      progress: number;
+      downloadedBytes: number;
+      totalBytes: number;
+    }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+const FinDockHotUpdateNative = registerPlugin<FinDockHotUpdateNativePlugin>('FinDockHotUpdate');
 
 /**
  * EastMoney push2/push2his endpoints frequently RST idle keep-alive sockets under mobile NAT;
@@ -390,10 +424,13 @@ export function installMobileFinDockApi(): void {
     });
   }
 
-  // Real Android / Mobile Dual-Source Update Checker (GitHub Releases API -> Static Manifest Fallback)
+  // Real Android / Mobile Unified Update Checker (Optional Cloud Mirror -> GitHub Releases API -> Static Manifest)
+  // Supports native SHA-256 verified hot updates (same bundle as Desktop) + APK fallback when minCoreVersion rises
   const updateListeners = new Set<(state: UpdateState) => void>();
   let pendingApkUrl: string | null = null;
+  let pendingHotAsset: ReleaseAssetDescriptor | null = null;
   let updateCheckInFlight: Promise<UpdateState> | null = null;
+  let updateDownloadInFlight: Promise<UpdateState> | null = null;
   let updateState: UpdateState = {
     status: 'idle',
     currentVersion: MOBILE_APP_VERSION,
@@ -421,7 +458,53 @@ export function installMobileFinDockApi(): void {
     return snap;
   };
 
+  if (Capacitor.isNativePlatform()) {
+    // Confirm healthy boot to prevent false crash-loop rollback, then sync active hot/core versions
+    void FinDockHotUpdateNative.confirmBoot().catch(() => {});
+    void FinDockHotUpdateNative.getStatus()
+      .then((st) => {
+        const core = st.coreVersion || MOBILE_APP_VERSION;
+        const activeHot = st.activeHotVersion || null;
+        emitUpdate({
+          coreVersion: core,
+          hotVersion: activeHot,
+          currentVersion: activeHot || core,
+        });
+      })
+      .catch(() => {});
+
+    void FinDockHotUpdateNative.addListener('hotUpdateProgress', (ev) => {
+      if (updateState.status === 'downloading') {
+        emitUpdate({
+          downloadProgress: Math.max(0, Math.min(100, Number(ev.progress) || 0)),
+          downloadedBytes: Number(ev.downloadedBytes) || 0,
+          totalBytes: Number(ev.totalBytes) || updateState.totalBytes,
+        });
+      }
+    }).catch(() => {});
+  }
+
   const fetchLatestReleaseForMobile = async (): Promise<NormalizedReleaseInfo> => {
+    // Tier 0: Optional user-configured private cloud hot mirror (fast domestic HTTPS)
+    const curSettings = storage.getSettings();
+    const mirrorBase = curSettings.cloudApiEnabled
+      ? normalizeCloudGatewayUrl(curSettings.cloudApiUrl)
+      : '';
+    if (mirrorBase) {
+      try {
+        const rawMirror = await http.getJson<Record<string, unknown>>(
+          `${mirrorBase}/hot/version.json`,
+          { timeoutMs: 5500, headers: { Accept: 'application/json' } },
+        );
+        const parsedMirror = parseStaticVersionManifest(rawMirror);
+        if (parsedMirror) {
+          return { ...parsedMirror, source: 'cloud-mirror' };
+        }
+      } catch {
+        // Silently fall through to public GitHub endpoints
+      }
+    }
+
     let apiErr = '';
     try {
       const raw = await http.getJson<Record<string, unknown>>(FINDOCK_LATEST_RELEASE_API, {
@@ -454,25 +537,41 @@ export function installMobileFinDockApi(): void {
       try {
         const release = await fetchLatestReleaseForMobile();
         const apkAsset = selectAndroidApkAsset(release.assets);
+        const hotAsset = selectHotBundleAsset(release.assets);
         pendingApkUrl = apkAsset?.browser_download_url ?? release.releaseUrl;
-        const hasNewer = compareVersions(release.version, MOBILE_APP_VERSION) > 0;
+        pendingHotAsset = hotAsset;
+
+        const hasNewer = compareVersions(release.version, updateState.currentVersion) > 0;
+        const hotCompatible =
+          !release.minCoreVersion ||
+          compareVersions(updateState.coreVersion, release.minCoreVersion) >= 0;
+        const canHotUpdate = Capacitor.isNativePlatform() && Boolean(hotAsset) && hotCompatible;
+        const mode: UpdateState['mode'] = !hasNewer
+          ? 'none'
+          : canHotUpdate
+            ? 'hot'
+            : apkAsset
+              ? 'installer'
+              : 'none';
+        const chosenAsset = mode === 'hot' ? hotAsset : mode === 'installer' ? apkAsset : null;
+
         logger.info(
           'update',
-          `Mobile checked latest=${release.version} current=${MOBILE_APP_VERSION} source=${release.source}`,
+          `Mobile checked latest=${release.version} current=${updateState.currentVersion} core=${updateState.coreVersion} mode=${mode} source=${release.source}`,
         );
         return emitUpdate({
           status: hasNewer ? 'available' : 'up-to-date',
           latestVersion: release.version,
-          mode: hasNewer ? (apkAsset ? 'installer' : 'none') : 'none',
+          mode,
           releaseNotes: release.releaseNotes,
           publishedAt: release.publishedAt,
           releaseUrl: release.releaseUrl,
-          assetName: apkAsset?.name ?? null,
-          assetSize: apkAsset?.size ?? null,
+          assetName: chosenAsset?.name ?? null,
+          assetSize: chosenAsset?.size ?? null,
           downloadProgress: 0,
           downloadedBytes: 0,
-          totalBytes: apkAsset?.size ?? 0,
-          downloadedFilePath: apkAsset?.browser_download_url ?? null,
+          totalBytes: chosenAsset?.size ?? 0,
+          downloadedFilePath: chosenAsset?.browser_download_url ?? null,
           error: null,
           checkedAtUtc: new Date().toISOString(),
         });
@@ -491,7 +590,45 @@ export function installMobileFinDockApi(): void {
     return updateCheckInFlight;
   };
 
-  const openApkDownload = (): UpdateState => {
+  const downloadMobileUpdate = async (): Promise<UpdateState> => {
+    if (updateDownloadInFlight) return updateDownloadInFlight;
+    if (updateState.mode === 'hot' && pendingHotAsset && Capacitor.isNativePlatform()) {
+      const hotUrl = pendingHotAsset.browser_download_url;
+      updateDownloadInFlight = (async () => {
+        emitUpdate({
+          status: 'downloading',
+          downloadProgress: 2,
+          downloadedBytes: 0,
+          totalBytes: pendingHotAsset?.size ?? 0,
+          error: null,
+        });
+        try {
+          const staged = await FinDockHotUpdateNative.downloadAndStageHotBundle({ url: hotUrl });
+          logger.info(
+            'update',
+            `Android hot bundle staged v${staged.version} (${staged.fileCount} files, sha256=${staged.sha256.slice(0, 12)})`,
+          );
+          return emitUpdate({
+            status: 'ready',
+            downloadProgress: 100,
+            downloadedBytes: updateState.totalBytes || 1,
+            downloadedFilePath: staged.path,
+            error: null,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          logger.warn('update', `Android hot bundle download failed: ${msg}`);
+          return emitUpdate({
+            status: 'error',
+            error: `热更新下载失败：${msg}`,
+          });
+        } finally {
+          updateDownloadInFlight = null;
+        }
+      })();
+      return updateDownloadInFlight;
+    }
+
     const targetUrl = pendingApkUrl || updateState.releaseUrl || FINDOCK_RELEASES_PAGE_URL;
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
     return emitUpdate({
@@ -510,7 +647,7 @@ export function installMobileFinDockApi(): void {
 
   const api: FinDockApi = {
     getPlatform: () => Capacitor.getPlatform() as ReturnType<FinDockApi['getPlatform']>,
-    getAppVersion: async () => MOBILE_APP_VERSION,
+    getAppVersion: async () => updateState.currentVersion || MOBILE_APP_VERSION,
     minimizeWindow: async () => {
       if (Capacitor.isNativePlatform()) await CapacitorApp.minimizeApp();
     },
@@ -619,8 +756,22 @@ export function installMobileFinDockApi(): void {
 
     getUpdateState: async () => ({ ...updateState }),
     checkForUpdates: (manual = true) => checkForMobileUpdates(Boolean(manual)),
-    downloadUpdate: async () => openApkDownload(),
+    downloadUpdate: async () => downloadMobileUpdate(),
     applyUpdate: async () => {
+      if (updateState.mode === 'hot' && Capacitor.isNativePlatform()) {
+        const res = await FinDockHotUpdateNative.applyHotBundle();
+        emitUpdate({
+          status: 'up-to-date',
+          currentVersion: res.version,
+          hotVersion: res.version,
+          mode: 'none',
+          error: null,
+        });
+        return {
+          applied: true,
+          message: `已应用热更新 v${res.version}，正在重载界面...`,
+        };
+      }
       const targetUrl = pendingApkUrl || updateState.releaseUrl || FINDOCK_RELEASES_PAGE_URL;
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
       return {
@@ -628,7 +779,19 @@ export function installMobileFinDockApi(): void {
         message: '已拉起浏览器下载最新 Android APK，下载完成后点击通知栏即可直接覆盖安装',
       };
     },
-    rollbackHotUpdate: async () => ({ ...updateState }),
+    rollbackHotUpdate: async () => {
+      if (Capacitor.isNativePlatform()) {
+        const res = await FinDockHotUpdateNative.rollbackHotBundle();
+        return emitUpdate({
+          status: 'idle',
+          currentVersion: res.coreVersion || updateState.coreVersion,
+          hotVersion: null,
+          mode: 'none',
+          error: null,
+        });
+      }
+      return { ...updateState };
+    },
     onUpdateStateChanged: (cb) => {
       updateListeners.add(cb);
       return () => updateListeners.delete(cb);

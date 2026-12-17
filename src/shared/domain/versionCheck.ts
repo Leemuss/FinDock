@@ -17,7 +17,7 @@ export interface NormalizedReleaseInfo {
   releaseUrl: string;
   releaseNotes: string;
   assets: ReleaseAssetDescriptor[];
-  source: 'github-api' | 'static-manifest';
+  source: 'cloud-mirror' | 'github-api' | 'static-manifest';
 }
 
 export function normalizeSemver(raw: string): string {
@@ -41,6 +41,16 @@ export function compareVersions(a: string, b: string): number {
     if (da < db) return -1;
   }
   return 0;
+}
+
+export function selectHotBundleAsset(
+  assets: ReleaseAssetDescriptor[],
+): ReleaseAssetDescriptor | null {
+  return (
+    assets.find((a) => /^findock-hot-bundle-.*\.json\.gz$/i.test(a.name)) ??
+    assets.find((a) => /^findock-hot-bundle-.*\.json$/i.test(a.name)) ??
+    null
+  );
 }
 
 export function selectAndroidApkAsset(

@@ -89,10 +89,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
             {hasUpdate && (
               <span className={`badge ${state.mode === 'hot' ? 'badge-accent' : 'badge-warning'}`}>
-                {isMobile
-                  ? 'Android 签名直装包 (APK)'
-                  : state.mode === 'hot'
-                    ? '极速热更新 · 秒级生效'
+                {state.mode === 'hot'
+                  ? '极速热更新 · 秒级生效'
+                  : isMobile
+                    ? 'Android 签名直装包 (APK)'
                     : state.mode === 'installer'
                       ? '完整安装包升级'
                       : '前往 Release 下载'}
@@ -143,9 +143,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               >
                 {state.releaseNotes || '包含新功能升级、性能优化与稳定性改进。'}
               </div>
-              {isMobile && (
+              {isMobile && state.mode !== 'hot' && (
                 <div className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
                   提示：点击下方按钮拉起浏览器下载 APK，下载完成后点击系统通知栏即可直接覆盖安装，自选股与持仓数据完整保留。
+                </div>
+              )}
+              {isMobile && state.mode === 'hot' && (
+                <div className="text-muted" style={{ fontSize: 11.5, marginTop: 6 }}>
+                  提示：本次更新仅需下载约 280 KB 前端热补丁，校验通过后应用内秒级重载生效，无需重新安装 APK。
                 </div>
               )}
             </div>
@@ -255,10 +260,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   onClick={() => void onDownload()}
                 >
                   <Download size={12.5} />
-                  {isMobile
-                    ? '下载新版 APK'
-                    : state.mode === 'hot'
-                      ? '立即热更新'
+                  {state.mode === 'hot'
+                    ? '立即热更新'
+                    : isMobile
+                      ? '下载新版 APK'
                       : '下载安装包'}
                 </button>
               )}
@@ -277,10 +282,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   onClick={() => void onApply()}
                 >
                   <Sparkles size={12.5} />
-                  {isMobile
-                    ? '再次下载 APK'
-                    : state.mode === 'hot'
-                      ? '立即热重载生效'
+                  {state.mode === 'hot'
+                    ? '立即热重载生效'
+                    : isMobile
+                      ? '再次下载 APK'
                       : '立即启动安装'}
                 </button>
               )}

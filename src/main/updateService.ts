@@ -202,6 +202,7 @@ export class UpdateService {
     private readonly coreVersion: string,
     private readonly logger: DiagnosticLogger,
     private readonly onStateChange?: (state: UpdateState) => void,
+    private readonly getMirrorBaseUrl?: () => string,
   ) {
     this.hotDir = path.join(userDataDir, 'hot-updates');
     this.downloadDir = path.join(userDataDir, 'updates');
@@ -288,6 +289,28 @@ export class UpdateService {
 
   private async fetchLatestReleaseInfo(): Promise<NormalizedReleaseInfo> {
     const fetchFn = resolveFetch();
+    // Optional user-configured private cloud hot-update mirror (fast domestic HTTPS)
+    const mirrorBase = (this.getMirrorBaseUrl?.() ?? '').trim().replace(/\/+$/, '');
+    if (mirrorBase) {
+      try {
+        const mirrorRes = await fetchFn(`${mirrorBase}/hot/version.json`, {
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': `FinDock/${this.state.currentVersion}`,
+          },
+        });
+        if (mirrorRes.ok) {
+          const mirrorRaw = (await mirrorRes.json()) as Record<string, unknown>;
+          const parsedMirror = parseStaticVersionManifest(mirrorRaw);
+          if (parsedMirror) {
+            return { ...parsedMirror, source: 'cloud-mirror' };
+          }
+        }
+      } catch {
+        // Silently fall through to GitHub Releases API
+      }
+    }
+
     let apiError = '';
     try {
       const res = await fetchFn(LATEST_RELEASE_API, {

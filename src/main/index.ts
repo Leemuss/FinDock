@@ -13,7 +13,7 @@ import {
   SecurityAnalysisAsset,
   StockScreenerCriteria,
 } from '../shared/types';
-import { CloudGatewayClient } from '../shared/domain/cloudGateway';
+import { CloudGatewayClient, normalizeCloudGatewayUrl } from '../shared/domain/cloudGateway';
 import { HttpClient } from './httpClient';
 import { IndexAnalysisService } from './indexAnalysisService';
 import { DiagnosticLogger } from './logger';
@@ -631,9 +631,18 @@ app.whenReady().then(() => {
   marketService = new MarketDataService(http, storageService, logger);
   indexAnalysisService = new IndexAnalysisService(http, storageService, logger);
   securityAnalysisService = new SecurityAnalysisService(http, storageService, logger);
-  updateService = new UpdateService(app.getPath('userData'), app.getVersion(), logger, (st) => {
-    sendToRenderer('update:stateChanged', st);
-  });
+  updateService = new UpdateService(
+    app.getPath('userData'),
+    app.getVersion(),
+    logger,
+    (st) => {
+      sendToRenderer('update:stateChanged', st);
+    },
+    () => {
+      const s = storageService?.getSettings();
+      return s?.cloudApiEnabled ? normalizeCloudGatewayUrl(s.cloudApiUrl) : '';
+    },
+  );
   realtimeStreamService = new RealtimeStreamService(marketService, logger, {
     onQuote: (tick) => sendToRenderer('stream:quote', tick),
     onIntraday: (tick) => sendToRenderer('stream:intraday', tick),

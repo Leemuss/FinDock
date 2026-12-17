@@ -12,7 +12,12 @@ import {
   MobileStorageAdapter,
   computeMobileBackupChecksum,
 } from '../../renderer/mobile/mobileStorage';
-import { base64ToBytes, buildTimestampedBackupFilename } from '../../renderer/mobile/capacitorRuntime';
+import {
+  base64ToBytes,
+  buildTimestampedBackupFilename,
+  isTransientStreamError,
+  shouldForceCloseEastMoneyConnection,
+} from '../../renderer/mobile/capacitorRuntime';
 
 function createMemoryStore(): KeyValueStore {
   const map = new Map<string, string>();
@@ -146,5 +151,21 @@ describe('Mobile Runtime & Zero-Node Core Compatibility', () => {
     expect(pluginJava).toContain('MediaStore.Downloads.EXTERNAL_CONTENT_URI');
     expect(pluginJava).toContain('/storage/emulated/0/Download/FinDock/');
     expect(pluginJava).toContain('FileProvider.getUriForFile');
+  });
+
+  it('forces Connection: close for EastMoney push hosts and classifies Android OkHttp EOF errors', () => {
+    expect(shouldForceCloseEastMoneyConnection('https://push2.eastmoney.com/api/qt/stock/details/get')).toBe(true);
+    expect(shouldForceCloseEastMoneyConnection('https://82.push2his.eastmoney.com/api/qt/stock/fflow/daykline/get')).toBe(true);
+    expect(shouldForceCloseEastMoneyConnection('https://qt.gtimg.cn/q=sh600104')).toBe(false);
+
+    expect(isTransientStreamError(new Error('unexpected end of stream on com.android.okhttp.Address@766b1180'))).toBe(true);
+    expect(isTransientStreamError(new Error('java.io.EOFException'))).toBe(true);
+    expect(isTransientStreamError(new Error('HTTP 401 Unauthorized'))).toBe(false);
+
+    // Default settings must keep private cloud acceleration disabled with empty credentials
+    const adapter = new MobileStorageAdapter(createMemoryStore());
+    expect(adapter.getSettings().cloudApiEnabled).toBe(false);
+    expect(adapter.getSettings().cloudApiUrl).toBe('');
+    expect(adapter.getSettings().cloudApiToken).toBe('');
   });
 });

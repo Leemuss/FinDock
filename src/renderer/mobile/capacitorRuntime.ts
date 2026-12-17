@@ -9,6 +9,7 @@ import {
   UpdateState,
 } from '../../shared/types';
 import { isMutualFundId } from '../../shared/domain/assetIdentifier';
+import { CloudGatewayClient } from '../../shared/domain/cloudGateway';
 import {
   compareVersions,
   FINDOCK_LATEST_RELEASE_API,
@@ -29,7 +30,36 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.5';
+const MOBILE_APP_VERSION = '1.6.6';
+
+/**
+ * EastMoney push2/push2his endpoints frequently RST idle keep-alive sockets under mobile NAT;
+ * forcing Connection: close prevents Android's built-in OkHttp pool from reusing half-closed streams.
+ */
+export function shouldForceCloseEastMoneyConnection(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return (
+      host === 'push2.eastmoney.com' ||
+      host.endsWith('.push2.eastmoney.com') ||
+      host === 'push2his.eastmoney.com' ||
+      host.endsWith('.push2his.eastmoney.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isTransientStreamError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    msg.includes('unexpected end of stream') ||
+    msg.includes('eofexception') ||
+    msg.includes('connection reset') ||
+    msg.includes('broken pipe') ||
+    msg.includes('socket closed')
+  );
+}
 
 interface FinDockBackupNativePlugin {
   saveBackupToDownloads(options: {
@@ -141,13 +171,28 @@ export function createCapacitorFetch(): FetchLike {
 
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const headers = normalizeHeaders(init?.headers);
-    const res = await CapacitorHttp.get({
-      url,
-      headers,
-      responseType: 'arraybuffer',
-      connectTimeout: 10_000,
-      readTimeout: 12_000,
-    });
+    if (shouldForceCloseEastMoneyConnection(url) && !headers.Connection && !headers.connection) {
+      headers.Connection = 'close';
+    }
+
+    const doRequest = () =>
+      CapacitorHttp.get({
+        url,
+        headers,
+        responseType: 'arraybuffer',
+        connectTimeout: 10_000,
+        readTimeout: 12_000,
+      });
+
+    let res;
+    try {
+      res = await doRequest();
+    } catch (err) {
+      if (!isTransientStreamError(err)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      headers.Connection = 'close';
+      res = await doRequest();
+    }
 
     const bytes = decodeCapacitorHttpBody(res.data);
     const respHeaders = buildSafeResponseHeaders(res.headers);
@@ -235,11 +280,13 @@ export function installMobileFinDockApi(): void {
   const storageAsDesktop = storage as unknown as StorageService;
   const loggerAsDesktop = logger as unknown as DiagnosticLogger;
 
+  const cloudGateway = new CloudGatewayClient(http, () => storage.getSettings(), loggerAsDesktop);
+
   const market = new MarketDataService(http, storageAsDesktop, loggerAsDesktop);
-  const screener = new ScreenerAndDailyService(http, loggerAsDesktop);
+  const screener = new ScreenerAndDailyService(http, loggerAsDesktop, cloudGateway);
   const indexSvc = new IndexAnalysisService(http, storageAsDesktop, loggerAsDesktop);
   const securitySvc = new SecurityAnalysisService(http, storageAsDesktop, loggerAsDesktop);
-  const smartMoney = new SmartMoneyService(http, loggerAsDesktop);
+  const smartMoney = new SmartMoneyService(http, loggerAsDesktop, cloudGateway);
 
   // Lightweight 3-second single-focus realtime poll (auto-paused in background)
   const quoteListeners = new Set<(tick: RealtimeQuoteTick) => void>();
@@ -482,7 +529,17 @@ export function installMobileFinDockApi(): void {
     openDataDirectory: async () => {},
 
     getSettings: async () => storage.getSettings(),
-    saveSettings: async (patch) => storage.saveSettings(patch),
+    saveSettings: async (patch) => {
+      const saved = await storage.saveSettings(patch);
+      if (
+        patch.cloudApiEnabled !== undefined ||
+        patch.cloudApiUrl !== undefined ||
+        patch.cloudApiToken !== undefined
+      ) {
+        cloudGateway.resetCooldown();
+      }
+      return saved;
+    },
     getDataDirectory: async () => storage.dataDir,
     getDiagnostics: async () => logger.getRecent(),
     clearCache: async () => storage.clearCache(),
@@ -631,6 +688,7 @@ export function installMobileFinDockApi(): void {
     getSeatTradeHistory: (params) => smartMoney.getSeatTradeHistory(params),
     getInstitutionTrades: (params) => smartMoney.getInstitutionTrades(params),
     getStockLhbSeats: (code, force = false) => smartMoney.getStockLhbSeats(code, force),
+    testCloudGateway: (url, token) => cloudGateway.testConnection(url, token),
   };
 
   window.finDockApi = api;

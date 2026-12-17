@@ -15,9 +15,14 @@ import {
   parseLhbItems,
   parseSinaEtfItems,
   parseStockDeals,
+  parseTencentStockDeals,
   parseXuanguItems,
   parseZtPoolItems,
+  ScreenerAndDailyService,
 } from '../screenerAndDailyService';
+import { CloudGatewayClient, normalizeCloudGatewayUrl } from '../../shared/domain/cloudGateway';
+import { HttpClient } from '../httpClient';
+import type { DiagnosticLogger } from '../logger';
 
 describe('Screener, Daily Data & Intraday Order Flow Parsers', () => {
   it('parses tick-by-tick intraday deals with buy/sell classification and large-order tiers', () => {
@@ -244,5 +249,147 @@ describe('Screener, Daily Data & Intraday Order Flow Parsers', () => {
     expect(resolved.changeMin).toBe(-0.5);
     expect(buildXuanguFilter(resolved)).toContain('(CHANGE_RATE>=-0.5)(CHANGE_RATE<=3.8)');
     expect(buildXuanguFilter(swing!.criteria)).toContain('(VOLUME_RATIO>=1.5)');
+  });
+
+  it('parses Tencent tick deals fallback and preserves cached daily capital flow on partial drop', async () => {
+    const tencentRaw =
+      'v_detail_data_sh600104=[0,"1/14:58:03/14.82/0.01/600/889200/B|2/15:00:01/14.80/-0.02/1200/1776000/S"]';
+    const parsed = parseTencentStockDeals('600104', tencentRaw, 40);
+    expect(parsed.items).toHaveLength(2);
+    expect(parsed.items[0].time).toBe('15:00:01');
+    expect(parsed.items[0].side).toBe('sell');
+    expect(parsed.items[0].tier).toBe('super');
+    expect(parsed.items[1].side).toBe('buy');
+    expect(parsed.items[1].tier).toBe('large');
+    expect(parsed.largeOrderCount).toBe(2);
+
+    // Simulate EastMoney details failing -> Tencent fallback succeeds; and daykline failing on 2nd call -> daily preserved
+    let dayCall = 0;
+    const mockFetch = async (url: string) => {
+      if (url.includes('/details/get')) {
+        throw new Error('unexpected end of stream on com.android.okhttp.Address@test');
+      }
+      if (url.includes('stock.gtimg.cn')) {
+        return new Response(tencentRaw, { status: 200 });
+      }
+      if (url.includes('/fflow/kline/get')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              name: '上汽集团',
+              klines: ['2026-12-17 14:58,-40489700,16623700,23871500,3826100,-44315900'],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/fflow/daykline/get')) {
+        dayCall += 1;
+        if (dayCall === 1) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                name: '上汽集团',
+                klines: [
+                  '2026-12-17,-40489700,16623700,23871500,3826100,-44315900,-16.37,0,0,0,0,14.82,-1.07',
+                ],
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        throw new Error('daykline timeout');
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const noopLogger = { info: () => {}, warn: () => {}, error: () => {} } as unknown as DiagnosticLogger;
+    const svc = new ScreenerAndDailyService(new HttpClient(mockFetch), noopLogger);
+
+    const dealsRes = await svc.getStockDeals('600104', 40, true);
+    expect(dealsRes.meta.source).toBe('tencent.deals');
+    expect(dealsRes.data.items).toHaveLength(2);
+
+    const cf1 = await svc.getStockCapitalFlow('600104', true);
+    expect(cf1.data.daily).toHaveLength(1);
+    expect(cf1.data.daily[0].mainRatio).toBe(-16.37);
+
+    // Second force refresh where daykline drops: previously cached daily must remain intact
+    const cf2 = await svc.getStockCapitalFlow('600104', true);
+    expect(cf2.data.intraday).toHaveLength(1);
+    expect(cf2.data.daily).toHaveLength(1);
+    expect(cf2.data.daily[0].mainRatio).toBe(-16.37);
+  });
+
+  it('routes through optional cloud gateway with token auth and falls back cleanly without logging secrets', async () => {
+    expect(normalizeCloudGatewayUrl('example.com/')).toBe('http://example.com');
+    expect(normalizeCloudGatewayUrl('https://api.example.com///')).toBe('https://api.example.com');
+    expect(normalizeCloudGatewayUrl('javascript:alert(1)')).toBe('');
+
+    const logs: string[] = [];
+    const seenAuth: string[] = [];
+    const mockFetch = async (url: string, init?: RequestInit) => {
+      const hdrs = (init?.headers ?? {}) as Record<string, string>;
+      if (hdrs.Authorization) seenAuth.push(hdrs.Authorization);
+      if (url.endsWith('/health')) {
+        return new Response(JSON.stringify({ ok: true, retentionDays: 30 }), { status: 200 });
+      }
+      if (url.endsWith('/api/v1/stats')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              retentionDays: 30,
+              totalSizeMb: 16.6,
+              counts: { snapshotCount: 5500, capitalFlowCount: 5700, lhbCount: 1500, snapshotLatest: '2026-12-17' },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/v1/stocks/600104/deals')) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              code: '600104',
+              preClose: 14.9,
+              items: [{ time: '14:59:00', price: 14.82, lots: 500, dealCount: 10, amount: 741000, side: 'buy', tier: 'large' }],
+              buyAmount: 741000,
+              sellAmount: 0,
+              largeOrderCount: 1,
+            },
+            meta: { freshness: 'live', source: 'cloud.eastmoney.deals', observedAt: '2026-12-17T07:00:00Z' },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 500 });
+    };
+
+    const secretToken = 'fdk_super_secret_unit_test_token_12345';
+    const logger = {
+      info: (_s: string, m: string) => logs.push(m),
+      warn: (_s: string, m: string) => logs.push(m),
+      error: (_s: string, m: string) => logs.push(m),
+    } as unknown as DiagnosticLogger;
+    const http = new HttpClient(mockFetch);
+    const gateway = new CloudGatewayClient(
+      http,
+      () => ({ cloudApiEnabled: true, cloudApiUrl: 'https://api.example.com/', cloudApiToken: secretToken }),
+      logger,
+    );
+
+    const probe = await gateway.testConnection('https://api.example.com', secretToken);
+    expect(probe.ok).toBe(true);
+    expect(probe.retentionDays).toBe(30);
+    expect(probe.totalSizeMb).toBe(16.6);
+    expect(seenAuth).toContain(`Bearer ${secretToken}`);
+
+    const svc = new ScreenerAndDailyService(http, logger, gateway);
+    const deals = await svc.getStockDeals('600104', 40, true);
+    expect(deals.meta.source).toBe('cloud.eastmoney.deals');
+    expect(deals.data.items).toHaveLength(1);
+    expect(logs.join('\n')).not.toContain(secretToken);
   });
 });

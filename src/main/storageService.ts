@@ -51,6 +51,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   h00922LastKnownDate: null,
   autoCheckUpdate: true,
   ignoredUpdateVersion: null,
+  cloudApiEnabled: false,
+  cloudApiUrl: '',
+  cloudApiToken: '',
 };
 
 export interface MarketCacheSnapshot {

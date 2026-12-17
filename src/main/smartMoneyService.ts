@@ -19,6 +19,7 @@ import {
   parseBoughtStocksList,
 } from '../shared/domain/hotMoneySeats';
 import { toTencentSymbol } from '../shared/domain/assetIdentifier';
+import type { CloudGatewayClient } from '../shared/domain/cloudGateway';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
 import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
@@ -77,6 +78,7 @@ export class SmartMoneyService {
   constructor(
     private readonly http: HttpClient,
     private readonly logger: DiagnosticLogger,
+    private readonly cloud?: CloudGatewayClient,
   ) {}
 
   private readCache<T>(key: string, forceRefresh: boolean): DatasetResult<T> | null {
@@ -257,6 +259,22 @@ export class SmartMoneyService {
     const pageSize = Math.min(80, Math.max(10, params?.pageSize ?? 30));
     const force = Boolean(params?.forceRefresh);
     const rawCacheKey = 'smartmoney:active-raw';
+
+    if (!force && this.cloud?.isActive()) {
+      const sp = new URLSearchParams({
+        category,
+        keyword,
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      const cloudRes = await this.cloud.fetchDataset<ActiveHotMoneyPage>(
+        `/api/v1/smart-money/active-seats?${sp.toString()}`,
+        5500,
+      );
+      if (cloudRes && cloudRes.data.items.length > 0) {
+        return cloudRes;
+      }
+    }
 
     const cachedRaw = this.readCache<{ tradeDate: string | null; items: ActiveHotMoneySeat[] }>(
       rawCacheKey,
@@ -487,6 +505,15 @@ export class SmartMoneyService {
     return this.singleFlight.run(cacheKey, async () => {
       const started = Date.now();
       const tag = classifyTradingSeat(deptName);
+      if (deptCode && this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<SeatTradeHistoryBundle>(
+          `/api/v1/smart-money/seat-history?deptCode=${encodeURIComponent(deptCode)}&limit=${limit}`,
+          5500,
+        );
+        if (cloudRes && cloudRes.data.records.length > 0) {
+          return this.writeCache(cacheKey, cloudRes.data, cloudRes.meta.source, 180_000);
+        }
+      }
       try {
         const filter = deptCode
           ? `(OPERATEDEPT_CODE="${deptCode}")`
@@ -634,6 +661,15 @@ export class SmartMoneyService {
 
     return this.singleFlight.run(cacheKey, async () => {
       const started = Date.now();
+      if (this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<InstitutionTradePage>(
+          `/api/v1/smart-money/institution?page=${page}&pageSize=${pageSize}`,
+          5500,
+        );
+        if (cloudRes && cloudRes.data.items.length > 0) {
+          return this.writeCache(cacheKey, cloudRes.data, cloudRes.meta.source, 120_000);
+        }
+      }
       try {
         const { count, rows } = await this.fetchDataCenter('RPT_ORGANIZATION_TRADE_DETAILS', {
           sortColumns: 'TRADE_DATE,NET_BUY_AMT',
@@ -714,6 +750,15 @@ export class SmartMoneyService {
 
     return this.singleFlight.run(cacheKey, async () => {
       const started = Date.now();
+      if (this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<StockLhbHistoryBundle>(
+          `/api/v1/stocks/${code}/lhb?days=5`,
+          5500,
+        );
+        if (cloudRes) {
+          return this.writeCache(cacheKey, cloudRes.data, cloudRes.meta.source, 180_000);
+        }
+      }
       try {
         const filter = `(SECURITY_CODE="${code}")`;
         const [buyRes, sellRes] = await Promise.all([

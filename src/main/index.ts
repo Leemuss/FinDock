@@ -13,6 +13,7 @@ import {
   SecurityAnalysisAsset,
   StockScreenerCriteria,
 } from '../shared/types';
+import { CloudGatewayClient } from '../shared/domain/cloudGateway';
 import { HttpClient } from './httpClient';
 import { IndexAnalysisService } from './indexAnalysisService';
 import { DiagnosticLogger } from './logger';
@@ -40,6 +41,7 @@ let updateService: UpdateService | null = null;
 let realtimeStreamService: RealtimeStreamService | null = null;
 let screenerDailyService: ScreenerAndDailyService | null = null;
 let smartMoneyService: SmartMoneyService | null = null;
+let cloudGatewayClient: CloudGatewayClient | null = null;
 let loadingHotPatch = false;
 
 process.on('uncaughtException', (err) => {
@@ -287,6 +289,7 @@ function registerIpcHandlers(
   streamSvc: RealtimeStreamService,
   screenerSvc: ScreenerAndDailyService,
   smartMoneySvc: SmartMoneyService,
+  cloudGateway: CloudGatewayClient,
 ): void {
   const builtInRendererHtml = path.join(__dirname, '../renderer/index.html');
   ipcMain.handle('app:version', () => updater.getState().currentVersion || app.getVersion());
@@ -319,7 +322,20 @@ function registerIpcHandlers(
 
   // Settings, Persistence & Backup
   ipcMain.handle('settings:get', () => storage.getSettings());
-  ipcMain.handle('settings:save', (_e, patch: Partial<AppSettings>) => storage.saveSettings(patch));
+  ipcMain.handle('settings:save', async (_e, patch: Partial<AppSettings>) => {
+    const saved = await storage.saveSettings(patch);
+    if (
+      patch.cloudApiEnabled !== undefined ||
+      patch.cloudApiUrl !== undefined ||
+      patch.cloudApiToken !== undefined
+    ) {
+      cloudGateway.resetCooldown();
+    }
+    return saved;
+  });
+  ipcMain.handle('cloud:test', (_e, url: string, token: string) =>
+    cloudGateway.testConnection(url, token),
+  );
   ipcMain.handle('data:getDir', () => storage.dataDir);
   ipcMain.handle('data:diagnostics', () => diagLogger.getRecent());
   ipcMain.handle('data:clearCache', async () => {
@@ -623,8 +639,9 @@ app.whenReady().then(() => {
     onIntraday: (tick) => sendToRenderer('stream:intraday', tick),
     onStatus: (status) => sendToRenderer('stream:status', status),
   });
-  screenerDailyService = new ScreenerAndDailyService(http, logger);
-  smartMoneyService = new SmartMoneyService(http, logger);
+  cloudGatewayClient = new CloudGatewayClient(http, () => storageService!.getSettings(), logger);
+  screenerDailyService = new ScreenerAndDailyService(http, logger, cloudGatewayClient);
+  smartMoneyService = new SmartMoneyService(http, logger, cloudGatewayClient);
 
   registerIpcHandlers(
     storageService,
@@ -636,6 +653,7 @@ app.whenReady().then(() => {
     realtimeStreamService,
     screenerDailyService,
     smartMoneyService,
+    cloudGatewayClient,
   );
 
   powerMonitor.on('suspend', () => realtimeStreamService?.pause());

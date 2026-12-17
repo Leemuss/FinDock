@@ -576,6 +576,21 @@ export interface AppSettings {
   h00922LastKnownDate: string | null;
   autoCheckUpdate: boolean;
   ignoredUpdateVersion: string | null;
+  cloudApiEnabled: boolean;
+  cloudApiUrl: string;
+  cloudApiToken: string;
+}
+
+export interface CloudGatewayTestResult {
+  ok: boolean;
+  latencyMs: number;
+  message: string;
+  retentionDays?: number;
+  totalSizeMb?: number;
+  latestTradeDate?: string;
+  snapshotRows?: number;
+  capitalFlowRows?: number;
+  lhbRows?: number;
 }
 
 export interface FinDockBackup {
@@ -1134,4 +1149,7 @@ export interface FinDockApi {
     code: string,
     forceRefresh?: boolean,
   ) => Promise<DatasetResult<StockLhbHistoryBundle>>;
+
+  // Optional Private Cloud Acceleration Gateway
+  testCloudGateway?: (url: string, token: string) => Promise<CloudGatewayTestResult>;
 }

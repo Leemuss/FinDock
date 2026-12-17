@@ -25,7 +25,9 @@ import {
   isIndexId,
   isMutualFundId,
   toEastMoneySecId,
+  toTencentSymbol,
 } from '../shared/domain/assetIdentifier';
+import type { CloudGatewayClient } from '../shared/domain/cloudGateway';
 import { buildEastMoneyHostVariants, HttpClient } from './httpClient';
 import type { DiagnosticLogger } from './logger';
 import { SingleFlight } from './singleFlight';
@@ -161,6 +163,50 @@ export function parseStockDeals(
   // Latest deals first for intuitive intraday tape reading
   items.reverse();
   return { code, preClose, items, buyAmount, sellAmount, largeOrderCount };
+}
+
+/**
+ * Fallback parser for Tencent stock.gtimg.cn intraday tick deals
+ * (`v_detail_data_sh600104=[0,"idx/time/price/chg/lots/amount/B|S|M|..."]`).
+ */
+export function parseTencentStockDeals(
+  code: string,
+  rawText: string,
+  maxCount = 80,
+): StockDealsSnapshot {
+  const items: StockDealItem[] = [];
+  let buyAmount = 0;
+  let sellAmount = 0;
+  let largeOrderCount = 0;
+
+  const match = rawText.match(/"([^"]+)"\s*\]/);
+  const body = match ? match[1] : '';
+  if (body) {
+    const rows = body.split('|').slice(-Math.max(20, Math.min(120, Math.floor(maxCount))));
+    for (const row of rows) {
+      const cols = row.split('/');
+      if (cols.length < 7) continue;
+      const time = cols[1].trim();
+      const price = num(cols[2]);
+      const lots = num(cols[4]);
+      const rawAmount = num(cols[5]);
+      const amount = rawAmount > 0 ? rawAmount : price * lots * 100;
+      const flag = cols[6].trim().toUpperCase();
+      if (!time || price <= 0 || lots <= 0) continue;
+
+      const side: StockDealSide = flag === 'B' ? 'buy' : flag === 'S' ? 'sell' : 'neutral';
+      const tier: 'normal' | 'large' | 'super' =
+        amount >= 1_000_000 ? 'super' : amount >= 500_000 ? 'large' : 'normal';
+      if (side === 'buy') buyAmount += amount;
+      else if (side === 'sell') sellAmount += amount;
+      if (tier !== 'normal') largeOrderCount += 1;
+
+      items.push({ time, price, lots, dealCount: 1, amount, side, tier });
+    }
+  }
+
+  items.reverse();
+  return { code, preClose: 0, items, buyAmount, sellAmount, largeOrderCount };
 }
 
 export function parseIntradayCapitalFlow(rawLines: unknown[]): IntradayFlowPoint[] {
@@ -428,10 +474,12 @@ interface CacheEntry<T> {
 export class ScreenerAndDailyService {
   private readonly singleFlight = new SingleFlight();
   private readonly memCache = new Map<string, CacheEntry<unknown>>();
+  private readonly hostCooldownUntil = new Map<string, number>();
 
   constructor(
     private readonly http: HttpClient,
     private readonly logger: DiagnosticLogger,
+    private readonly cloud?: CloudGatewayClient,
   ) {}
 
   private getCached<T>(key: string, forceRefresh: boolean): DatasetResult<T> | null {
@@ -465,14 +513,38 @@ export class ScreenerAndDailyService {
   }
 
   private async getEastMoneyJson<T>(url: string, timeoutMs = 8000): Promise<T> {
+    const candidates = buildEastMoneyHostVariants(url);
+    const now = Date.now();
+    const ordered = [
+      ...candidates.filter((c) => {
+        try {
+          return (this.hostCooldownUntil.get(new URL(c).hostname) ?? 0) <= now;
+        } catch {
+          return true;
+        }
+      }),
+      ...candidates.filter((c) => {
+        try {
+          return (this.hostCooldownUntil.get(new URL(c).hostname) ?? 0) > now;
+        } catch {
+          return false;
+        }
+      }),
+    ];
+
     let lastError: unknown;
-    for (const candidate of buildEastMoneyHostVariants(url)) {
+    for (const candidate of ordered) {
       try {
         return await this.http.getJson<T>(candidate, {
           referer: 'https://quote.eastmoney.com/',
           timeoutMs,
         });
       } catch (err) {
+        try {
+          this.hostCooldownUntil.set(new URL(candidate).hostname, Date.now() + 45_000);
+        } catch {
+          // Ignore malformed host
+        }
         lastError = err;
       }
     }
@@ -492,12 +564,25 @@ export class ScreenerAndDailyService {
       };
     }
 
-    const pos = -Math.max(20, Math.min(120, Math.floor(count)));
+    const safeCount = Math.max(20, Math.min(120, Math.floor(count)));
+    const pos = -safeCount;
     const cacheKey = `deals:${code}:${pos}`;
     const cached = this.getCached<StockDealsSnapshot>(cacheKey, forceRefresh);
     if (cached) return cached;
 
     return this.singleFlight.run(cacheKey, async () => {
+      // Optional private cloud acceleration gateway (A-share 6-digit codes)
+      if (!isGlobalStockId(code) && /^\d{6}$/.test(code) && this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<StockDealsSnapshot>(
+          `/api/v1/stocks/${code}/deals?count=${safeCount}`,
+          5500,
+        );
+        if (cloudRes && cloudRes.data.items.length > 0) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 6_000);
+        }
+      }
+
+      let primaryError = '';
       try {
         const secId = toEastMoneySecId(code);
         const url =
@@ -508,20 +593,48 @@ export class ScreenerAndDailyService {
         const details = Array.isArray(data?.details) ? (data!.details as unknown[]) : [];
         const preClose = num(data?.prePrice);
         const snapshot = parseStockDeals(code, details, preClose, isGlobalStockId(code));
-        return this.putCache(cacheKey, snapshot, 'eastmoney.deals', 5_000);
+        if (snapshot.items.length > 0 || isGlobalStockId(code)) {
+          return this.putCache(cacheKey, snapshot, 'eastmoney.deals', 8_000);
+        }
+        primaryError = '东财暂未返回逐笔明细';
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const stale = this.getStale<StockDealsSnapshot>(cacheKey, msg);
-        if (stale) return stale;
-        return {
-          data: { code, preClose: 0, items: [], buyAmount: 0, sellAmount: 0, largeOrderCount: 0 },
-          meta: { freshness: 'empty', source: 'none', observedAt: new Date().toISOString(), error: msg },
-        };
+        primaryError = err instanceof Error ? err.message : String(err);
       }
+
+      // Tier-2 Fallback: Tencent stock.gtimg.cn tick deals (resilient on Android mobile networks)
+      if (!isGlobalStockId(code) && /^\d{6}$/.test(code)) {
+        try {
+          const sym = toTencentSymbol(code);
+          const raw = await this.http.getText(
+            `https://stock.gtimg.cn/data/index.php?appn=detail&action=data&c=${sym}&p=0`,
+            { referer: 'https://gu.qq.com/', encoding: 'gbk', timeoutMs: 6500 },
+          );
+          const fallbackSnap = parseTencentStockDeals(code, raw, safeCount);
+          if (fallbackSnap.items.length > 0) {
+            return this.putCache(cacheKey, fallbackSnap, 'tencent.deals', 8_000);
+          }
+        } catch (err) {
+          if (!primaryError) {
+            primaryError = err instanceof Error ? err.message : String(err);
+          }
+        }
+      }
+
+      const stale = this.getStale<StockDealsSnapshot>(cacheKey, primaryError || '逐笔成交加载失败');
+      if (stale) return stale;
+      return {
+        data: { code, preClose: 0, items: [], buyAmount: 0, sellAmount: 0, largeOrderCount: 0 },
+        meta: {
+          freshness: 'empty',
+          source: 'none',
+          observedAt: new Date().toISOString(),
+          error: primaryError || '暂无逐笔成交数据',
+        },
+      };
     });
   }
 
-  // 2. Intraday Minute & 5-Day Main-Force Capital Flow (主力/超大单/大单/中单/小单)
+  // 2. Intraday Minute & Multi-Day Main-Force Capital Flow (主力/超大单/大单/中单/小单)
   async getStockCapitalFlow(
     code: string,
     forceRefresh = false,
@@ -538,6 +651,17 @@ export class ScreenerAndDailyService {
     if (cached) return cached;
 
     return this.singleFlight.run(cacheKey, async () => {
+      // Optional private cloud acceleration gateway (returns live intraday + up to 30 days MySQL history)
+      if (/^\d{6}$/.test(code) && this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<StockCapitalFlowSnapshot>(
+          `/api/v1/stocks/${code}/capital-flow?days=30`,
+          6000,
+        );
+        if (cloudRes && (cloudRes.data.intraday.length > 0 || cloudRes.data.daily.length > 0)) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 15_000);
+        }
+      }
+
       try {
         const secId = toEastMoneySecId(code);
         const minUrl =
@@ -554,15 +678,19 @@ export class ScreenerAndDailyService {
           this.getEastMoneyJson<Record<string, unknown>>(dayUrl, 7000).catch(() => null),
         ]);
 
+        const prevSnap = (this.memCache.get(cacheKey) as CacheEntry<StockCapitalFlowSnapshot> | undefined)?.data;
         const minData = (minDoc?.data ?? {}) as Record<string, unknown>;
         const dayData = (dayDoc?.data ?? {}) as Record<string, unknown>;
-        const intraday = parseIntradayCapitalFlow(
+        const rawIntraday = parseIntradayCapitalFlow(
           Array.isArray(minData.klines) ? (minData.klines as unknown[]) : [],
         );
-        const daily = parseDailyCapitalFlow(
+        const rawDaily = parseDailyCapitalFlow(
           Array.isArray(dayData.klines) ? (dayData.klines as unknown[]) : [],
         );
-        const name = str(minData.name) || str(dayData.name) || code;
+        // Preserve previous valid intraday/daily slice when only one of the two endpoints drops
+        const intraday = rawIntraday.length > 0 ? rawIntraday : (prevSnap?.intraday ?? []);
+        const daily = rawDaily.length > 0 ? rawDaily : (prevSnap?.daily ?? []);
+        const name = str(minData.name) || str(dayData.name) || prevSnap?.name || code;
         const latest = intraday.length > 0 ? intraday[intraday.length - 1] : null;
         if (intraday.length === 0 && daily.length === 0) {
           throw new Error('暂无主力资金流向数据');
@@ -571,7 +699,7 @@ export class ScreenerAndDailyService {
           cacheKey,
           { code, name, intraday, daily, latest },
           'eastmoney.fflow',
-          12_000,
+          15_000,
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -603,6 +731,50 @@ export class ScreenerAndDailyService {
 
     return this.singleFlight.run(cacheKey, async () => {
       const started = Date.now();
+      // Optional private cloud MySQL screener when market/indexScope are broad ('all')
+      if (
+        this.cloud?.isActive() &&
+        (!criteria.market || criteria.market === 'all') &&
+        (!criteria.indexScope || criteria.indexScope === 'all')
+      ) {
+        const sp = new URLSearchParams({
+          sortBy,
+          sortOrder: criteria.sortOrder ?? 'desc',
+          page: String(page),
+          pageSize: String(pageSize),
+        });
+        const optNum: Array<[string, number | null | undefined]> = [
+          ['changeMin', criteria.changeMin],
+          ['changeMax', criteria.changeMax],
+          ['turnoverMin', criteria.turnoverMin],
+          ['turnoverMax', criteria.turnoverMax],
+          ['volumeRatioMin', criteria.volumeRatioMin],
+          ['peMin', criteria.peMin],
+          ['peMax', criteria.peMax],
+          ['pbMin', criteria.pbMin],
+          ['pbMax', criteria.pbMax],
+          ['dividendMin', criteria.dividendMin],
+          ['roeMin', criteria.roeMin],
+          ['profitGrowthMin', criteria.profitGrowthMin],
+          ['revenueGrowthMin', criteria.revenueGrowthMin],
+          ['marketCapMinYi', criteria.marketCapMinYi],
+          ['marketCapMaxYi', criteria.marketCapMaxYi],
+          ['netInflowMinWan', criteria.netInflowMinWan],
+        ];
+        for (const [k, v] of optNum) {
+          if (typeof v === 'number' && Number.isFinite(v)) sp.set(k, String(v));
+        }
+        if (criteria.industry) sp.set('industry', criteria.industry);
+        if (criteria.concept) sp.set('concept', criteria.concept);
+        const cloudRes = await this.cloud.fetchDataset<StockScreenerPage>(
+          `/api/v1/screener?${sp.toString()}`,
+          6000,
+        );
+        if (cloudRes && cloudRes.data.tradeDate) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 20_000);
+        }
+      }
+
       try {
         const url =
           'https://data.eastmoney.com/dataapi/xuangu/list' +
@@ -698,8 +870,13 @@ export class ScreenerAndDailyService {
     if (cached) return cached;
 
     return this.singleFlight.run(cacheKey, async () => {
+      if (this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<DailyDataPayload>('/api/v1/daily/zt-pool', 5500);
+        if (cloudRes && cloudRes.data.tab === 'zt-pool' && cloudRes.data.items.length > 0) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 30_000);
+        }
+      }
       try {
-        // Walk back up to 7 calendar days to find the most recent trading day with limit-up records
         const nowBj = Date.now() + 8 * 3600_000;
         for (let offset = 0; offset < 7; offset++) {
           const dt = new Date(nowBj - offset * 86_400_000);
@@ -752,6 +929,15 @@ export class ScreenerAndDailyService {
     if (cached) return cached;
 
     return this.singleFlight.run(cacheKey, async () => {
+      if (this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<DailyDataPayload>(
+          `/api/v1/daily/lhb?page=${page}&pageSize=${pageSize}`,
+          5500,
+        );
+        if (cloudRes && cloudRes.data.tab === 'lhb' && cloudRes.data.items.length > 0) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 60_000);
+        }
+      }
       try {
         const url =
           'https://datacenter-web.eastmoney.com/api/data/v1/get' +
@@ -793,6 +979,15 @@ export class ScreenerAndDailyService {
     if (cached) return cached;
 
     return this.singleFlight.run(cacheKey, async () => {
+      if (this.cloud?.isActive()) {
+        const cloudRes = await this.cloud.fetchDataset<DailyDataPayload>(
+          `/api/v1/daily/block-trade?page=${page}&pageSize=${pageSize}`,
+          5500,
+        );
+        if (cloudRes && cloudRes.data.tab === 'block-trade' && cloudRes.data.items.length > 0) {
+          return this.putCache(cacheKey, cloudRes.data, cloudRes.meta.source, 60_000);
+        }
+      }
       try {
         const url =
           'https://datacenter-web.eastmoney.com/api/data/v1/get' +

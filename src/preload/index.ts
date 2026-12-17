@@ -169,6 +169,7 @@ const api: FinDockApi = {
   }) => ipcRenderer.invoke('smartMoney:institutionTrades', params),
   getStockLhbSeats: (code: string, forceRefresh = false) =>
     ipcRenderer.invoke('smartMoney:stockLhbSeats', code, forceRefresh),
+  testCloudGateway: (url: string, token: string) => ipcRenderer.invoke('cloud:test', url, token),
 };
 
 contextBridge.exposeInMainWorld('finDockApi', api);

@@ -296,15 +296,15 @@ export const IntradayOrderFlowPanel: React.FC<IntradayOrderFlowPanelProps> = ({
     void loadData(false);
   }, [loadData, isGlobal, tab]);
 
-  // Gentle live refresh during A-share hours while visible
+  // Gentle live refresh during A-share hours while visible (skip end-of-day LHB tab)
   useEffect(() => {
-    if (isFund || isIdx) return;
+    if (isFund || isIdx || tab === 'lhb-seats') return;
     const timer = window.setInterval(() => {
       if (document.hidden || !getAshareTradingSession().isLive) return;
       void loadData(true);
-    }, 10_000);
+    }, 20_000);
     return () => window.clearInterval(timer);
-  }, [loadData, isFund, isIdx]);
+  }, [loadData, isFund, isIdx, tab]);
 
   const deals = dealsRes?.data;
   const visibleDeals = useMemo(() => {

@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Cloud,
   Copy,
   Download,
+  Eye,
+  EyeOff,
   FolderInput,
   FolderOpen,
+  PlugZap,
   RefreshCw,
   RotateCcw,
   Share2,
@@ -15,6 +19,7 @@ import {
 import {
   AmountUnit,
   AppSettings,
+  CloudGatewayTestResult,
   DiagnosticLogEntry,
   FontDensity,
   RealtimeStreamStatus,
@@ -51,7 +56,60 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [dataDir, setDataDir] = useState('');
   const [logs, setLogs] = useState<DiagnosticLogEntry[]>([]);
   const [lastExportedPath, setLastExportedPath] = useState<string | null>(null);
+  const [cloudUrlDraft, setCloudUrlDraft] = useState(settings.cloudApiUrl ?? '');
+  const [cloudTokenDraft, setCloudTokenDraft] = useState(settings.cloudApiToken ?? '');
+  const [showCloudToken, setShowCloudToken] = useState(false);
+  const [cloudTesting, setCloudTesting] = useState(false);
+  const [cloudTestResult, setCloudTestResult] = useState<CloudGatewayTestResult | null>(null);
   const isMobileRuntime = ['android', 'ios', 'web'].includes(window.finDockApi.getPlatform());
+
+  useEffect(() => {
+    setCloudUrlDraft(settings.cloudApiUrl ?? '');
+    setCloudTokenDraft(settings.cloudApiToken ?? '');
+  }, [settings.cloudApiUrl, settings.cloudApiToken]);
+
+  const handleSaveCloudConfig = async (enableOverride?: boolean) => {
+    const cleanUrl = cloudUrlDraft.trim().replace(/\/+$/, '');
+    const cleanToken = cloudTokenDraft.trim();
+    const nextEnabled =
+      enableOverride !== undefined ? enableOverride : settings.cloudApiEnabled;
+    if (nextEnabled && (!cleanUrl || !cleanToken)) {
+      onToast('danger', '请先填写私有云端地址与 API Token 再启用加速通道');
+      return;
+    }
+    await onUpdateSettings({
+      cloudApiUrl: cleanUrl,
+      cloudApiToken: cleanToken,
+      cloudApiEnabled: nextEnabled,
+    });
+    onToast(
+      'success',
+      nextEnabled ? '已保存并启用私有云端加速通道' : '已保存私有云端配置（当前为本地直连模式）',
+    );
+  };
+
+  const handleTestCloudGateway = async () => {
+    if (!window.finDockApi.testCloudGateway) {
+      onToast('danger', '当前核心版本不支持云端通道测试，请升级至最新版本');
+      return;
+    }
+    setCloudTesting(true);
+    setCloudTestResult(null);
+    try {
+      const res = await window.finDockApi.testCloudGateway(
+        cloudUrlDraft.trim(),
+        cloudTokenDraft.trim(),
+      );
+      setCloudTestResult(res);
+      onToast(res.ok ? 'success' : 'danger', res.message);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '连通性测试失败';
+      setCloudTestResult({ ok: false, latencyMs: 0, message: msg });
+      onToast('danger', msg);
+    } finally {
+      setCloudTesting(false);
+    }
+  };
 
   const loadDiagnostics = async () => {
     const [dir, entries] = await Promise.all([
@@ -272,6 +330,116 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {sec}秒{sec === 5 ? ' (推荐)' : ''}
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Optional Private Cloud Acceleration Gateway (Open Core) */}
+      <section>
+        <div className="nav-section-label" style={{ paddingLeft: 4 }}>
+          私有云端加速通道（可选 · 30 天历史库与防限流代理）
+        </div>
+        <div className="settings-group">
+          <div className="settings-row">
+            <div>
+              <div className="settings-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Cloud size={14} style={{ color: 'var(--accent)' }} />
+                <span>启用私有云端加速</span>
+                {settings.cloudApiEnabled ? (
+                  <span className="badge badge-live">已启用 · 优先走私有云端</span>
+                ) : (
+                  <span className="badge badge-muted">未启用 · 纯本地直连</span>
+                )}
+              </div>
+              <div className="settings-desc">
+                接入自建私有数据服务后，分时成交、30 日主力资金流、龙虎榜、游资轨迹与综合选股将优先从云端秒级读取，断网或异常时自动回退本地公开源
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`mac-switch ${settings.cloudApiEnabled ? 'on' : ''}`}
+              onClick={() => void handleSaveCloudConfig(!settings.cloudApiEnabled)}
+              aria-label="启用私有云端加速"
+            />
+          </div>
+
+          <div
+            className="settings-row"
+            style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <label className="text-muted" style={{ fontSize: 11.5, fontWeight: 600 }}>
+                  云端网关地址（HTTP / HTTPS）
+                </label>
+                <input
+                  className="input input-sm"
+                  placeholder="例如 https://api.yourdomain.com 或 http://IP"
+                  value={cloudUrlDraft}
+                  onChange={(e) => setCloudUrlDraft(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <label className="text-muted" style={{ fontSize: 11.5, fontWeight: 600 }}>
+                  私有 API Token（仅存本机，不写入诊断日志）
+                </label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className="input input-sm"
+                    style={{ flex: 1 }}
+                    type={showCloudToken ? 'text' : 'password'}
+                    placeholder="填入服务端 API_TOKEN"
+                    value={cloudTokenDraft}
+                    onChange={(e) => setCloudTokenDraft(e.target.value)}
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setShowCloudToken((v) => !v)}
+                    title={showCloudToken ? '隐藏密钥' : '显示密钥'}
+                    aria-label={showCloudToken ? '隐藏密钥' : '显示密钥'}
+                  >
+                    {showCloudToken ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => void handleSaveCloudConfig()}
+                >
+                  保存配置
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={cloudTesting}
+                  onClick={() => void handleTestCloudGateway()}
+                >
+                  <PlugZap size={13} className={cloudTesting ? 'spin' : ''} />
+                  {cloudTesting ? '正在检测...' : '测试连通性'}
+                </button>
+              </div>
+              {cloudTestResult && (
+                <span
+                  className={`badge ${cloudTestResult.ok ? 'badge-live' : 'badge-muted'}`}
+                  style={{
+                    color: cloudTestResult.ok ? undefined : 'var(--danger, #e53935)',
+                    maxWidth: '100%',
+                    whiteSpace: 'normal',
+                  }}
+                >
+                  {cloudTestResult.message}
+                </span>
+              )}
             </div>
           </div>
         </div>

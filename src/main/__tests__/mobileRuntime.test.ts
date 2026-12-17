@@ -167,5 +167,19 @@ describe('Mobile Runtime & Zero-Node Core Compatibility', () => {
     expect(adapter.getSettings().cloudApiEnabled).toBe(false);
     expect(adapter.getSettings().cloudApiUrl).toBe('');
     expect(adapter.getSettings().cloudApiToken).toBe('');
+
+    // Android manifest & network security config must allow user-configured HTTP private cloud gateways
+    const manifestXml = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/AndroidManifest.xml'),
+      'utf8',
+    );
+    expect(manifestXml).toContain('android:usesCleartextTraffic="true"');
+    expect(manifestXml).toContain('android:networkSecurityConfig="@xml/network_security_config"');
+
+    const netSecXml = fs.readFileSync(
+      path.resolve(process.cwd(), 'android/app/src/main/res/xml/network_security_config.xml'),
+      'utf8',
+    );
+    expect(netSecXml).toContain('cleartextTrafficPermitted="true"');
   });
 });

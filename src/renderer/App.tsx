@@ -200,7 +200,7 @@ export const App: React.FC = () => {
   const [page, setPage] = useState<AppPage>('overview');
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_CLIENT_SETTINGS);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
-  const [appVersion, setAppVersion] = useState('1.6.6');
+  const [appVersion, setAppVersion] = useState('1.6.7');
   const [isMaximized, setIsMaximized] = useState(false);
   const [updateState, setUpdateState] = useState<UpdateState | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);

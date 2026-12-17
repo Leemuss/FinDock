@@ -30,7 +30,7 @@ import type { DiagnosticLogger } from '../../main/logger';
 import type { StorageService } from '../../main/storageService';
 import { MemoryDiagnosticLogger, MobileStorageAdapter } from './mobileStorage';
 
-const MOBILE_APP_VERSION = '1.6.6';
+const MOBILE_APP_VERSION = '1.6.7';
 
 /**
  * EastMoney push2/push2his endpoints frequently RST idle keep-alive sockets under mobile NAT;

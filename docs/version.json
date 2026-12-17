@@ -1,38 +1,38 @@
 {
-  "version": "1.6.6",
+  "version": "1.6.7",
   "minCoreVersion": "1.6.6",
-  "publishedAt": "2026-12-17T07:25:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.6",
-  "releaseNotes": "### FinDock v1.6.6 Android 防断流容灾与可选私有云端加速通道\n- **彻底修复 Android 分时成交/主力资金流断流**：Android 原生请求针对东财 `push2/push2his` 节点强制短连接防复用并支持 `unexpected end of stream` 自动重试；新增腾讯逐笔成交回退源；主力资金流日频接口抖动时保留上次有效缓存，避免最新日主力占比变为空。\n- **消除龙虎榜无效高频轮询**：个股详情「龙虎榜席位」日频标签页取消 10 秒轮询，盘中分时成交/资金流温和调整为 20 秒刷新，大幅降低单 IP 触发限流概率。\n- **新增可选私有云端加速通道（Desktop + Android）**：在「应用设置」中可按需填入自建私有数据服务地址与 API Token（默认关闭，开源版不内置私服地址/密钥），支持一键测试连通性，开启后分时成交、30 日主力资金流、龙虎榜、游资轨迹与综合选股优先走私有云端并支持断网无缝回退本地源。",
+  "publishedAt": "2026-12-17T08:05:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.6.7",
+  "releaseNotes": "### FinDock v1.6.7 修复 Android 明文 HTTP 私有云端网关拦截\n- **修复 Android `Cleartext HTTP traffic not permitted`**：在 `AndroidManifest.xml` 与 `network_security_config.xml` 中开放用户自填 `http://` 私有 IP/内网云端加速通道通信，无需绑定 HTTPS 域名即可在手机端直接测试连通并启用私有云端加速。\n- **桌面端热补丁秒升 & Android 永久签名覆盖安装**：现有 Desktop `v1.6.6` 可热更新秒升，Android `v1.6.3+` 可直接无损覆盖安装。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.6.6.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/findock-hot-bundle-1.6.6.json.gz",
-      "size": 282000
+      "name": "findock-hot-bundle-1.6.7.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/findock-hot-bundle-1.6.7.json.gz",
+      "size": 283500
     },
     "android": {
-      "name": "FinDock-1.6.6-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/FinDock-1.6.6-android.apk",
-      "size": 3140000
+      "name": "FinDock-1.6.7-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/FinDock-1.6.7-android.apk",
+      "size": 3145000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.6.6.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/FinDock-Setup-1.6.6.exe",
+      "name": "FinDock-Setup-1.6.7.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/FinDock-Setup-1.6.7.exe",
       "size": 82800000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.6.6.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/FinDock-Portable-1.6.6.exe",
+      "name": "FinDock-Portable-1.6.7.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/FinDock-Portable-1.6.7.exe",
       "size": 82600000
     },
     "macArm64": {
-      "name": "FinDock-1.6.6-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/FinDock-1.6.6-mac-arm64.dmg",
+      "name": "FinDock-1.6.7-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/FinDock-1.6.7-mac-arm64.dmg",
       "size": 98700000
     },
     "macX64": {
-      "name": "FinDock-1.6.6-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.6/FinDock-1.6.6-mac-x64.dmg",
+      "name": "FinDock-1.6.7-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.6.7/FinDock-1.6.7-mac-x64.dmg",
       "size": 103700000
     }
   }

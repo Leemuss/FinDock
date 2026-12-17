@@ -338,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Optional Private Cloud Acceleration Gateway (Open Core) */}
       <section>
         <div className="nav-section-label" style={{ paddingLeft: 4 }}>
-          私有云端加速通道（可选 · 30 天历史库与防限流代理）
+          私有云端加速通道（可选 · 历史库与防限流代理）
         </div>
         <div className="settings-group">
           <div className="settings-row">
@@ -353,7 +353,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
               <div className="settings-desc">
-                接入自建私有数据服务后，分时成交、30 日主力资金流、龙虎榜、游资轨迹与综合选股将优先从云端秒级读取，断网或异常时自动回退本地公开源
+                接入自建私有数据服务后，分时成交、多日历史主力资金流、龙虎榜、游资轨迹与综合选股将优先从云端秒级读取，断网或异常时自动回退本地公开源
               </div>
             </div>
             <button

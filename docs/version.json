@@ -1,38 +1,38 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-21T08:30:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.8.0",
-  "releaseNotes": "### FinDock v1.8.0 合规云服务资源分摊（Free / Pro 分层）+ 一键导出 CSV 复盘表（全端热更新）\n- **合规云服务资源分摊分层**：桌面端与手机端本地直连看盘永久免费；免费账号默认享 15 只自选 / 2 分组 / 5 持仓四端云同步、2 台在线终端与 15 天云端归档；升级云服务增强版（Pro · 服务器分摊 ¥9.9/月）解锁无限四端同步、365 天完整 1 年 MySQL 历史归档、5 台在线终端与 300 RPM 高速额度。\n- **一键导出 Excel 兼容 CSV（Pro 效率工具）**：在自选列表、综合选股与游资机构席位页面新增「导出 CSV」，内置 UTF-8 BOM 防中文乱码，方便离线复盘归档。\n- **账号中心配额用量面板**：在「云端账号中心」实时展示当前云同步配额用量条、Free vs Pro 权益对比与卡密兑换入口。",
+  "publishedAt": "2026-12-21T09:15:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.9.0",
+  "releaseNotes": "### FinDock v1.9.0 近 5 年云端归档 + 免费无限云同步 + 游资 Pro 门禁 + 十大股东持股详情（全端热更新）\n- **近 5 年历史归档升级（1825 天）**：私有云端数据保留周期由 1 年大幅扩展至近 5 年；全市场成交额卡片新增「近5年」视图选项，支持缩略图快滑与区间极值联动。\n- **免费版四端云同步彻底不限数量**：放开此前对免费账号的自选股、自定义分组与持仓同步条数限制，所有注册用户均可无上限四端自动同步；免费版云端历史归档为近 1 周（7天），并彻底移除冗余的 CSV 导出功能。\n- **游资追踪 Pro 专属门禁**：活跃游资、席位胜率回测、机构专用席位与近 5 年席位轨迹穿透设为云服务增强版（Pro · 服务器成本分摊 ¥9.9/月）专属功能，未解锁时呈现 macOS 毛玻璃升级引导页。\n- **个股十大流通股东 / 十大股东持股详情**：个股详情面板新增「十大股东」标签页，支持一键切换十大流通股东与十大股东，展示最新报告期、前十合计持股占比、持股数量及较上期增减变动（新进 / 不变 / 增减持）。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.8.0.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/findock-hot-bundle-1.8.0.json.gz",
-      "size": 361367
+      "name": "findock-hot-bundle-1.9.0.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/findock-hot-bundle-1.9.0.json.gz",
+      "size": 363159
     },
     "android": {
-      "name": "FinDock-1.8.0-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/FinDock-1.8.0-android.apk",
+      "name": "FinDock-1.9.0-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/FinDock-1.9.0-android.apk",
       "size": 3185000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.8.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/FinDock-Setup-1.8.0.exe",
+      "name": "FinDock-Setup-1.9.0.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/FinDock-Setup-1.9.0.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.8.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/FinDock-Portable-1.8.0.exe",
+      "name": "FinDock-Portable-1.9.0.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/FinDock-Portable-1.9.0.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.8.0-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/FinDock-1.8.0-mac-arm64.dmg",
+      "name": "FinDock-1.9.0-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/FinDock-1.9.0-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.8.0-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.8.0/FinDock-1.8.0-mac-x64.dmg",
+      "name": "FinDock-1.9.0-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.9.0/FinDock-1.9.0-mac-x64.dmg",
       "size": 103900000
     }
   }

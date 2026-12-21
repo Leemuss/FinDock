@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://leemuss.github.io/FinDock/sitemap.xml

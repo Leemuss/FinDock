@@ -1,7 +1,7 @@
 {
   "version": "1.8.0",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-21T07:55:00Z",
+  "publishedAt": "2026-12-21T08:30:00Z",
   "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.8.0",
   "releaseNotes": "### FinDock v1.8.0 合规云服务资源分摊（Free / Pro 分层）+ 一键导出 CSV 复盘表（全端热更新）\n- **合规云服务资源分摊分层**：桌面端与手机端本地直连看盘永久免费；免费账号默认享 15 只自选 / 2 分组 / 5 持仓四端云同步、2 台在线终端与 15 天云端归档；升级云服务增强版（Pro · 服务器分摊 ¥9.9/月）解锁无限四端同步、365 天完整 1 年 MySQL 历史归档、5 台在线终端与 300 RPM 高速额度。\n- **一键导出 Excel 兼容 CSV（Pro 效率工具）**：在自选列表、综合选股与游资机构席位页面新增「导出 CSV」，内置 UTF-8 BOM 防中文乱码，方便离线复盘归档。\n- **账号中心配额用量面板**：在「云端账号中心」实时展示当前云同步配额用量条、Free vs Pro 权益对比与卡密兑换入口。",
   "assets": {

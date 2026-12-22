@@ -1,38 +1,38 @@
 {
-  "version": "1.10.1",
+  "version": "1.10.2",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-22T08:15:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.1",
-  "releaseNotes": "### FinDock v1.10.1 基本面体检交互精细化 + 财报毛玻璃缩放图 + ¥8/月 Pro 提卡小店接入（全端热更新）\n- **基本面深度体检交互重构**：彻底分离顶栏「展开 / 收起」控制与独立横向可滑分栏胶囊条（亮点与风险 / 近5年财报 / 股东户数 / 十大股东），点击任意分栏精准直达，彻底杜绝手机端误触整栏折叠与生硬动画。\n- **近 5 年财报 & 股东户数毛玻璃放大缩放图**：升级为 1:1 像素响应式毛玻璃画布（告别手机端窄屏压扁与小字看不清），点击图表弹出全屏毛玻璃缩放 Sheet，支持双指捏合缩放、单指左右平移、滚轮缩放、顶部实时读数与联动明细表。\n- **Pro 套餐调价至 ¥8/月 & 官方提卡小店直达**：账号中心与游资追踪门禁统一更新为 ¥8/月 分摊套餐，新增「前往冷水的小店（链动小铺）提卡」一键直达入口；管理员面板新增 1/5/10/20 张批量生成卡密与一键复制全部。",
+  "publishedAt": "2026-12-22T08:45:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.2",
+  "releaseNotes": "### FinDock v1.10.2 新用户零配置直连官方云端登录与注册（全端秒级热更新）\n- **免填服务器地址零配置登录/注册**：彻底移除新用户登录/注册时的自建服务器地址必填阻断，Windows / macOS / Android 打开账号弹窗直接输入邮箱与密码即可注册免费账号并自动开启四端（Web / Win / Mac / Android）不限量自选、分组、持仓与定投云同步。\n- **自定义节点按需折叠**：默认自动直连 FinDock 官方云服务且不暴露底层节点地址；高级自建部署用户可点击弹窗底部「自定义节点」或在应用设置中按需指定自建服务器，并支持一键恢复官方默认。\n- **不登录依旧纯本地免费**：未登录状态下完全保持纯本地零云端请求，兼容旧版桌面壳热补丁无缝激活云端通道。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.10.1.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/findock-hot-bundle-1.10.1.json.gz",
-      "size": 396127
+      "name": "findock-hot-bundle-1.10.2.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/findock-hot-bundle-1.10.2.json.gz",
+      "size": 396479
     },
     "android": {
-      "name": "FinDock-1.10.1-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/FinDock-1.10.1-android.apk",
+      "name": "FinDock-1.10.2-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.10.1.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/FinDock-Setup-1.10.1.exe",
+      "name": "FinDock-Setup-1.10.2.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-Setup-1.10.2.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.10.1.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/FinDock-Portable-1.10.1.exe",
+      "name": "FinDock-Portable-1.10.2.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-Portable-1.10.2.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.10.1-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/FinDock-1.10.1-mac-arm64.dmg",
+      "name": "FinDock-1.10.2-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.10.1-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.1/FinDock-1.10.1-mac-x64.dmg",
+      "name": "FinDock-1.10.2-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-mac-x64.dmg",
       "size": 103900000
     }
   }

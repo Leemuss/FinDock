@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FinDock（财坞）— 跨平台 macOS / Windows / Android 全球股市、A股与基金只读行情工作台 | 实时推送 · 14周期K线 · 综合选股</title>
+    <title>FinDock（财坞）— 跨平台 macOS / Windows / Android / Web 全球股市、A股与基金只读看盘工作台 | 14周期K线 · 模拟定投 · 四端云同步</title>
     <meta
       name="description"
-      content="FinDock（财坞）是一款开源免费、纯本地只读的 macOS、Windows 与 Android 全球股市、A股及公募基金行情工作台。提供 37 大全球股指、多源回退 14 周期专业 K 线、SSE 实时推送、逐笔主力资金流、多因子综合选股、7 大每日数据中心、游资与机构席位追踪、多层悬浮看盘及 ±1.5σ 对数回归通道。"
+      content="FinDock（财坞）是一款跨平台（macOS、Windows、Android 与 Web）全球股市、A股及公募基金只读看盘与分析工作台。内置 37 大全球股指、A股全市场成交额波动、14 周期专业 K 线、SSE 实时推送、19 列专业自选与模拟定投回测、近 5 年财报与筹码分散度毛玻璃缩放、多因子综合选股、7 大每日数据、游资追踪、±1.5σ 对数回归通道及零配置四端免费云同步。"
     />
     <meta
       name="keywords"
-      content="FinDock,财坞,开源看盘软件,macOS股票软件,Windows行情客户端,Android看盘APK,A股看盘,全球股指,美股行情,港股行情,美股粉单,SSE实时行情,14周期K线图,分时逐笔成交,主力资金流向,综合选股,涨停复盘,龙虎榜,游资追踪,大宗交易,每日ETF,中证红利全收益,H00922,对数回归通道,公募基金估值"
+      content="FinDock,财坞,macOS股票软件,Windows行情客户端,Android看盘APK,A股看盘,全球股指,市场成交额,美股行情,港股行情,美股粉单,SSE实时行情,14周期K线图,分时逐笔成交,主力资金流向,综合选股,模拟定投,定投回测,近5年财报,股东户数,筹码分散度,十大股东,涨停复盘,龙虎榜,游资追踪,大宗交易,每日ETF,中证红利全收益,H00922,对数回归通道,公募基金估值,四端云同步,全端热更新"
     />
     <link rel="canonical" href="https://leemuss.github.io/FinDock/" />
     <link rel="icon" type="image/svg+xml" href="./assets/findock-icon.svg" />
@@ -19,18 +19,18 @@
     <!-- OpenGraph & Twitter Card -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="FinDock 财坞" />
-    <meta property="og:title" content="FinDock（财坞）— 跨平台 macOS / Windows / Android 全球股市、A股与基金只读行情工作台" />
+    <meta property="og:title" content="FinDock（财坞）— 跨平台 macOS / Windows / Android / Web 全球股市、A股与基金只读看盘工作台" />
     <meta
       property="og:description"
-      content="开源免费、纯本地只读。涵盖 12 大功能模块：多源回退 14 周期 K 线、SSE 实时推送、逐笔主力资金流、综合选股、每日数据中心、游资追踪、多层悬浮窗与 ±1.5σ 对数回归通道。"
+      content="免费下载、纯本地只读、零配置四端云同步。涵盖 12 大核心模块：37 大全球股指、全市场成交额、14 周期 K 线、SSE 实时推送、模拟定投回测、近 5 年财报与筹码毛玻璃缩放、综合选股、每日数据、游资追踪与 ±1.5σ 对数回归通道。"
     />
     <meta property="og:url" content="https://leemuss.github.io/FinDock/" />
     <meta property="og:image" content="https://leemuss.github.io/FinDock/screenshots/02-watchlist-kline.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="FinDock（财坞）— macOS, Windows & Android Global Stock, Screener & Fund Workbench" />
+    <meta name="twitter:title" content="FinDock（财坞）— macOS, Windows, Android & Web Global Stock, DCA & Fund Workbench" />
     <meta
       name="twitter:description"
-      content="Open-source read-only stock & fund client for macOS, Windows & Android with multi-source 14-period K-line charts, SSE live quotes, intraday order-flow, multi-factor screener, daily data center, hot-money seat tracking & ±1.5σ log-regression channels."
+      content="Cross-platform read-only stock & fund workstation for macOS, Windows, Android & Web with 14-period K-line charts, SSE live quotes, Auto-DCA backtesting, 5-year financials & chip dispersion, multi-factor screener, hot-money seat tracking, ±1.5σ log-regression channels & zero-config 4-device cloud sync."
     />
 
     <!-- Structured Data (JSON-LD) -->
@@ -41,19 +41,17 @@
         "name": "FinDock 财坞",
         "alternateName": "FinDock",
         "applicationCategory": "FinanceApplication",
-        "operatingSystem": "macOS 12+, Windows 10, Windows 11, Android 5.1+",
+        "operatingSystem": "macOS 12+, Windows 10, Windows 11, Android 5.1+, Web",
         "softwareVersion": "1.10.2",
-        "license": "https://opensource.org/licenses/MIT",
         "url": "https://leemuss.github.io/FinDock/",
         "downloadUrl": "https://github.com/Leemuss/FinDock/releases/latest",
-        "codeRepository": "https://github.com/Leemuss/FinDock",
         "screenshot": "https://leemuss.github.io/FinDock/screenshots/02-watchlist-kline.png",
         "offers": {
           "@type": "Offer",
           "price": "0",
           "priceCurrency": "CNY"
         },
-        "description": "开源跨平台只读全球股市、A股与公募基金行情桌面工作台，支持 SSE 实时推送、14 周期专业 K 线、逐笔成交与主力资金流、多因子综合选股、涨停/龙虎榜/大宗/分红/ETF 每日数据中心及 ±1.5σ 对数回归通道。"
+        "description": "跨平台只读全球股市、A股与公募基金行情工作台，支持 SSE 实时推送、14 周期专业 K 线、全市场成交额、19 列专业自选、模拟定投自动记账与回测、近 5 年财报与筹码分散度毛玻璃缩放、多因子综合选股、7 大每日数据、游资追踪、±1.5σ 对数回归通道及零配置四端免费云同步。"
       }
     </script>
 
@@ -774,7 +772,7 @@
             target="_blank"
             rel="noopener"
           >
-            GitHub 源码
+            GitHub 主页
           </a>
           <a class="btn btn-sm btn-primary" href="#download">免费下载 v1.10.2</a>
         </div>
@@ -784,13 +782,13 @@
     <main>
       <section class="hero">
         <div class="container">
-          <div class="pill-tag">✨ MIT 开源免费 · 纯本地只读 · 支持 macOS / Windows / Android · 12 大功能模块</div>
+          <div class="pill-tag">✨ 免费下载 · 纯本地只读 · 零配置四端云同步 · macOS / Windows / Android / Web</div>
           <h1>
-            把 <span class="gradient-text">多源多周期看盘</span>、<br />
-            选股、游资追踪与对数通道装进全平台终端
+            把 <span class="gradient-text">多周期专业看盘</span>、<br />
+            财报体检、模拟定投与四端同步装进一台终端
           </h1>
           <p class="hero-sub">
-            <strong>FinDock（财坞）</strong> 是一款跨平台纯本地只读行情与统计分析工作台。内置 <strong>37 大全球股指</strong>、<strong>多源回退 14 周期 K 线</strong>、<strong>SSE 实时推送与逐笔主力资金流</strong>、<strong>多因子综合选股</strong>、<strong>7 大每日数据中心</strong>、<strong>游资与机构席位追踪</strong> 及 <strong>±1.5σ 对数回归通道</strong>。
+            <strong>FinDock（财坞）</strong> 是一款遵循 Apple HIG 设计语言的跨平台只读看盘与分析工作台。内置 <strong>37 大全球股指与全市场成交额</strong>、<strong>14 周期专业 K 线与 SSE 实时推送</strong>、<strong>近 5 年财报与筹码毛玻璃缩放</strong>、<strong>19 列自选与模拟定投回测</strong>、<strong>多因子选股与游资追踪</strong>，不登录可纯本地免费用，注册即享四端不限量云同步。
           </p>
 
           <div class="hero-cta">
@@ -803,11 +801,11 @@
             </a>
             <a
               class="btn"
-              href="https://github.com/Leemuss/FinDock"
+              href="https://github.com/Leemuss/FinDock/releases"
               target="_blank"
               rel="noopener"
             >
-              查看 GitHub 仓库 &amp; Star
+              GitHub 发布页 &amp; Star
             </a>
           </div>
 
@@ -816,9 +814,9 @@
             <span>·</span>
             <span>Windows 10 / 11 (安装版 &amp; 便携版)</span>
             <span>·</span>
-            <span>Android 原生直连 APK</span>
+            <span>Android 永久签名 APK</span>
             <span>·</span>
-            <span>100% 本地存储与隐私保护</span>
+            <span>零配置四端云同步 &amp; 秒级热更新</span>
           </div>
 
           <!-- Interactive Real Screenshot Showcase inside macOS Window Frame -->
@@ -842,7 +840,7 @@
                   type="button"
                   class="preview-tab"
                   data-img="./screenshots/01-market-overview.png"
-                  data-caption="市场概览 · A 股 10 大指数、27 个全球股指速览、全市场广度与行业主力资金流"
+                  data-caption="市场概览 · A 股 10 大指数、沪深北全市场成交额波动图、27 个全球股指速览与行业主力资金流"
                 >
                   市场概览
                 </button>
@@ -858,7 +856,7 @@
                   type="button"
                   class="preview-tab"
                   data-img="./screenshots/04-stock-screener.png"
-                  data-caption="多因子综合选股 · 8 套客观策略预设与市场/行业/概念/估值/ROE/资金流自由组合"
+                  data-caption="多因子综合选股 · 10 套客观策略预设、多维自由组合筛选与一键批量加入自选分组"
                 >
                   综合选股
                 </button>
@@ -882,7 +880,7 @@
                   type="button"
                   class="preview-tab"
                   data-img="./screenshots/07-quicklook-dark.png"
-                  data-caption="深色模式 · macOS Quick Look 悬浮看盘窗（支持 ‹ 1 / 25 › 连看与 Esc 关闭）"
+                  data-caption="深色模式 · 多层 Quick Look 悬浮窗（支持 ← 返回上一级、基本面四分栏体检与财报毛玻璃缩放图）"
                 >
                   Quick Look 悬浮窗
                 </button>
@@ -918,19 +916,19 @@
         <div class="container">
           <div class="section-head">
             <h2>功能一览</h2>
-            <p>十二大核心模块，覆盖全球行情、多源专业图表、选股复盘与统计分析，三端纯本地只读运行。</p>
+            <p>十二大专业模块，覆盖全球行情、多源图表、财报筹码体检、模拟定投与四端无缝云同步。</p>
           </div>
 
           <div class="bento-grid">
             <article class="bento-card">
               <div class="bento-card-head">
                 <div class="bento-icon">⊞</div>
-                <span class="feature-tag">⌘/Ctrl+1 · 行情概览</span>
+                <span class="feature-tag">⌘/Ctrl+1 · 概览与量能</span>
               </div>
-              <h3>市场概览 &amp; 行业成分股钻取</h3>
+              <h3>市场概览、全市场成交额与行业钻取</h3>
               <ul class="feature-points">
-                <li>A 股 10 大指数 Bento 卡片、全球 8 大股指速览、沪深京涨跌广度与涨跌停统计。</li>
-                <li>点击任意行业钻取成分股列表，支持 15/20/30 条分页、关键词筛选与 8 维涨跌/资金排序。</li>
+                <li>A 股 10 大指数 Bento 卡片、沪深京涨跌广度，以及沪深北全市场成交额波动图（盘中推算全天量能 + 毛玻璃放大缩放）。</li>
+                <li>点击任意行业钻取成分股列表，支持分页浏览、关键词筛选与 8 维涨跌/资金流排序。</li>
                 <li>从详情返回列表自动记忆并恢复原有滚动位置与排序状态。</li>
               </ul>
             </article>
@@ -943,8 +941,8 @@
               <h3>全球 37 大股指 &amp; 全市场检索</h3>
               <ul class="feature-points">
                 <li>收录美洲、亚太港台、欧洲 27 个国际股指与 10 个 A 股指数，内置美股/港股/中概股榜单。</li>
-                <li>东财 + 腾讯双源检索，覆盖 A 股、北交所、ETF、场外基金、美股及粉单 OTC（如 LKNCY）、港股、日韩台德英股、外汇与期货。</li>
-                <li>实时消息（⌘/Ctrl+3）同步聚合 7×24 财经快讯与公开 RSS 资讯。</li>
+                <li>双源极速检索，覆盖 A 股、北交所、ETF、场外基金、美股及粉单 OTC（如 LKNCY）、港股、日韩台德英股、外汇与期货。</li>
+                <li>实时消息（⌘/Ctrl+3）同步聚合 7×24 财经快讯与公开财经资讯。</li>
               </ul>
             </article>
 
@@ -956,7 +954,7 @@
               <h3>专业多周期 K 线 &amp; 全景滑块</h3>
               <ul class="feature-points">
                 <li>支持分时/五日/日/周/月/季/半年/年及 1~120 分 K 线、独立 MA5/10/20/60 复权条与全序列 VOL/MACD/KDJ/RSI/BOLL。</li>
-                <li>东财数字分片 → 腾讯 → 新浪三源自动回退与精确 OHLCV 聚合，规避单一历史接口断连导致的空图。</li>
+                <li>多源自动回退与精确 OHLCV 聚合，规避单一历史接口波动导致的空图。</li>
                 <li>内置底部 34px 全景缩略滑块、物理阻尼惯性滑行、双指捏合缩放与防遮挡十字浮窗。</li>
               </ul>
             </article>
@@ -968,9 +966,22 @@
               </div>
               <h3>SSE 实时推送 &amp; 盘中主力资金流</h3>
               <ul class="feature-points">
-                <li>当前焦点个股/指数/悬浮窗建立 L1 单焦点 SSE 实时增量推送，断线退避降级、最小化/后台自动挂起。</li>
+                <li>焦点个股/指数/悬浮窗建立 L1 单焦点 SSE 实时增量推送，断线自动退避降级、后台休眠节流。</li>
                 <li>自选与持仓列表支持 3/5/10/15 秒合并批量刷新，宏观大盘采用防风控安全间隔。</li>
-                <li>内置分时逐笔成交（手数/金额及 ≥50万/100万大单高亮）、分钟级主力/超大单/大单净流入曲线与近 5 日流向表。</li>
+                <li>内置分时逐笔成交（手数/金额及大单高亮）、分钟级主力/超大单/大单净流入曲线与多日流向明细。</li>
+              </ul>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-card-head">
+                <div class="bento-icon">🔬</div>
+                <span class="feature-tag">四分栏体检 · 毛玻璃缩放</span>
+              </div>
+              <h3>近 5 年财报、亮点风险与筹码分散度</h3>
+              <ul class="feature-points">
+                <li>横向可滑四分栏胶囊独立切换：亮点与风险点、近 5 年（24 期）财报趋势、近 16 期股东户数与十大流通股东。</li>
+                <li>财报与股东户数图表升级 1:1 像素毛玻璃画布，点击弹出全屏缩放 Sheet，手机端同样清晰可读。</li>
+                <li>完整引入 5 级筹码分散度评估，直观呈现筹码集中或发散演变趋势。</li>
               </ul>
             </article>
 
@@ -982,8 +993,8 @@
               <h3>多因子综合选股工作台</h3>
               <ul class="feature-points">
                 <li>内置主力抢筹、放量强势、高股息红利、高成长白马、低估蓝筹等 10 套客观多因子策略预设。</li>
-                <li>支持市场板块、指数成分、行业/概念、涨跌幅、换手率、量比、PE(TTM)、PB、股息率、ROE、净利增速、市值与主力净流入自由组合筛选。</li>
-                <li>筛选结果支持一键加自选或就地弹出 Quick Look 查看完整 K 线。</li>
+                <li>支持市场板块、指数成分、行业/概念、涨跌幅、换手率、量比、PE(TTM)、PB、股息率、ROE、净利增速、市值与主力净流入自由组合。</li>
+                <li>筛选结果支持一键批量加入指定自选分组并自动记录加入基准价。</li>
               </ul>
             </article>
 
@@ -996,33 +1007,20 @@
               <ul class="feature-points">
                 <li>一站式聚合 7 大复盘榜单：每日股票行情榜、个股主力资金流向、每日涨停复盘池（连板/首封/封板资金/炸板统计）。</li>
                 <li>同步收录每日龙虎榜明细、大宗交易、分红配送与每日 ETF 排行。</li>
-                <li>支持分页浏览、多维排序及任意行点击即时弹出悬浮看盘。</li>
+                <li>支持分页浏览、多维排序及任意行点击即时弹出多层悬浮看盘。</li>
               </ul>
             </article>
 
             <article class="bento-card">
               <div class="bento-card-head">
                 <div class="bento-icon">🔥</div>
-                <span class="feature-tag">⌘/Ctrl+Y · 龙虎榜</span>
+                <span class="feature-tag">⌘/Ctrl+Y · Pro 专属</span>
               </div>
-              <h3>游资与机构席位追踪</h3>
+              <h3>游资与机构席位追踪（5 年轨迹）</h3>
               <ul class="feature-points">
-                <li>每日活跃游资榜自动标注知名游资/机构/北向/量化/拉萨席位，并提供营业部 1/3/5/10 日历史胜率回测与机构专用席位排行。</li>
-                <li>活跃游资与胜率回测列表支持整行点击直接穿透该席位近 90 日买卖轨迹。</li>
-                <li>三源批量补全席位轨迹与高频标的中文简称，个股盘口同步内置「龙虎榜席位」买五/卖五透视。</li>
-              </ul>
-            </article>
-
-            <article class="bento-card">
-              <div class="bento-card-head">
-                <div class="bento-icon">◫</div>
-                <span class="feature-tag">多层堆栈 · 零中断</span>
-              </div>
-              <h3>多层 Quick Look 悬浮看盘窗</h3>
-              <ul class="feature-points">
-                <li>在板块成分股、综合选股、每日数据或席位轨迹中点击标的，原地弹出满宽悬浮窗查看行情、K 线与逐笔资金流。</li>
-                <li>从第一层席位轨迹弹窗继续点击标的时保留第一层不销毁，第二层左上角提供「← 返回上一级」。</li>
-                <li>支持 ‹ 1 / N › 列表连看及 Esc / 遮罩点击 / Android 返回键逐层退回。</li>
+                <li>支持任意历史交易日切换，自动标注知名游资/机构/北向/量化席位，提供营业部历史胜率回测与毫秒级机构专用席位排行。</li>
+                <li>支持整行点击穿透该席位近 5 年完整买卖轨迹（分页浏览），点击轨迹个股可多层叠加看盘。</li>
+                <li>多层 Quick Look 悬浮窗保留上一级堆栈，提供「← 返回上一级」与 ‹ 1 / N › 列表连看。</li>
               </ul>
             </article>
 
@@ -1033,7 +1031,7 @@
               </div>
               <h3>指数与个股对数回归通道 (±1.5σ)</h3>
               <ul class="feature-points">
-                <li>内置中证红利全收益 H00922（含 000922 交易日历复核）及可扩充个人核验基准目录，绘制自然日 ±1.5σ 对数回归通道与复利年/月/周化统计。</li>
+                <li>内置中证红利全收益 H00922 与可扩充核验基准目录，绘制自然日 ±1.5σ 对数回归通道与复利年/月/周化统计。</li>
                 <li>个股与 ETF 前复权已收盘日线与场外公募基金确认净值严格隔离，绝不混用。</li>
                 <li>支持 60 日 / 120 日 / 图上选起点 / 起止日期局部通道与双侧结构阶段观察（纯统计学参考）。</li>
               </ul>
@@ -1041,40 +1039,40 @@
 
             <article class="bento-card">
               <div class="bento-card-head">
-                <div class="bento-icon">¥</div>
-                <span class="feature-tag">⌘/Ctrl+9 / 0 · 资产管理</span>
+                <div class="bento-icon">★</div>
+                <span class="feature-tag">⌘/Ctrl+9 · 19 列自选</span>
               </div>
-              <h3>自选股、持有统计与隐私掩码</h3>
+              <h3>19 列专业自选 &amp; 自选后收益追踪</h3>
               <ul class="feature-points">
-                <li>混合自选支持 A 股、美股、港股、英股、ETF、全球股指与场外基金，自动标注所属市场与原币种（¥/$/HK$/£）。</li>
-                <li>持有统计自动汇总估算市值与当日盈亏，支持份额、金额、盈亏、合计四项独立隐私掩码。</li>
+                <li>混合自选支持 A 股、美股、港股、英股、ETF、全球股指与场外基金，自动标注市场与原币种（¥/$/HK$/£）。</li>
+                <li>提供 19 项可自定义列与 4 套快捷列方案，支持彩色分组、任意表头排序及自选后收益率/价差实时追踪。</li>
+                <li>点击任意自选标的统一弹出毛玻璃 Quick Look 看盘窗，不打断当前浏览上下文。</li>
+              </ul>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-card-head">
+                <div class="bento-icon">¥</div>
+                <span class="feature-tag">⌘/Ctrl+0 · 模拟定投</span>
+              </div>
+              <h3>模拟定投自动记账 &amp; 持有统计</h3>
+              <ul class="feature-points">
+                <li>内置全周期模拟定投引擎（每日 / 每周几 / 每双周 / 每月指定日），到期自动追加持仓并支持近 1/3/5 年历史回测对比一次性买入。</li>
+                <li>持有统计自动汇总估算市值与当日盈亏，支持份额、金额、盈亏、合计四项独立隐私掩码保护。</li>
                 <li>场外公募基金独立详情页严格区分「盘中估算」与「官方确认净值」历史曲线。</li>
               </ul>
             </article>
 
             <article class="bento-card">
               <div class="bento-card-head">
-                <div class="bento-icon">🛡</div>
-                <span class="feature-tag">纯本地 · 原生备份</span>
+                <div class="bento-icon">☁</div>
+                <span class="feature-tag">零配置同步 · 秒级热更</span>
               </div>
-              <h3>本地原子存储 &amp; Android 公共目录备份</h3>
+              <h3>零配置四端云同步 &amp; 全端热更新</h3>
               <ul class="feature-points">
-                <li>100% 本地只读，无后端服务器与账号系统，所有用户配置以临时文件 + rename 原子落盘，日志严格脱敏。</li>
-                <li>三端互通 SHA-256 校验 JSON 备份；Android 通过原生 MediaStore 写入 /storage/emulated/0/Download/FinDock/（卸载不丢失）。</li>
-                <li>设置页常驻显示完整导出路径，支持一键复制路径与系统分享转发至微信/网盘。</li>
-              </ul>
-            </article>
-
-            <article class="bento-card">
-              <div class="bento-card-head">
-                <div class="bento-icon">↻</div>
-                <span class="feature-tag">热更新 · 三端原生</span>
-              </div>
-              <h3>全平台自动更新与原生级设计</h3>
-              <ul class="feature-points">
-                <li>桌面端与 Android 均支持「GitHub API → 官网静态清单」双源版本检测与首次发现自动弹窗提醒（支持暂忽略）。</li>
-                <li>桌面端支持轻量 SHA-256 热补丁秒级生效与失败自动回退；Android 采用永久签名证书支持后续直接覆盖升级。</li>
-                <li>遵循 Apple HIG 独立明暗语义配色、macOS 毛玻璃交通灯侧栏、Windows 融合顶栏与全表严格列对齐。</li>
+                <li>不登录即可纯本地原子存储永久免费使用；邮箱零配置免费注册（免填服务器地址）即享 Web / Win / Mac / Android 四端不限量云同步。</li>
+                <li>可选 Pro 云服务增强版（¥8/月服务器托管分摊）解锁近 5 年历史归档与游资追踪；亦支持高级用户自定义私有节点。</li>
+                <li>三端均支持 SHA-256 校验秒级热补丁更新、Android 永久签名覆盖升级与公共 Download 目录一键备份分享。</li>
               </ul>
             </article>
           </div>
@@ -1085,7 +1083,7 @@
         <div class="container">
           <div class="section-head">
             <h2>下载 FinDock（财坞）v1.10.2</h2>
-            <p>完全开源免费（MIT License），macOS / Windows / Android 三端纯本地直连，由 GitHub Actions 官方流水线自动化构建签名。</p>
+            <p>全平台免费下载使用，不登录亦可纯本地直连；零配置免费注册即享四端不限量云同步，全端均支持秒级热更新。</p>
           </div>
 
           <div class="download-grid">
@@ -1171,10 +1169,10 @@
                 </a>
                 <div class="dl-item" style="cursor: default; opacity: 0.85">
                   <div>
-                    <div>与桌面端 100% 备份互通</div>
-                    <div class="dl-sub">支持真落盘公共下载目录与微信转发分享</div>
+                    <div>四端云同步 + 本地备份互通</div>
+                    <div class="dl-sub">支持零配置免费云同步、真落盘公共下载目录与分享</div>
                   </div>
-                  <span style="color: var(--text-3); font-size: 12px">纯本地</span>
+                  <span style="color: var(--text-3); font-size: 12px">双模式</span>
                 </div>
               </div>
             </div>
@@ -1203,18 +1201,18 @@
           <div class="steps-grid">
             <div class="bento-card">
               <span class="step-num">STEP 01</span>
-              <h3>下载即开，无需注册</h3>
-              <p>选择对应系统的安装包或便携版启动，无需注册账号、无需绑定手机号，窗口首帧即刻响应。</p>
+              <h3>下载即开，零门槛上手</h3>
+              <p>安装即享纯本地免费看盘，无需强制注册；亦支持输入邮箱密码零配置免费注册，开启四端不限量自选与持仓同步。</p>
             </div>
             <div class="bento-card">
               <span class="step-num">STEP 02</span>
-              <h3>添加自选或导入本地备份</h3>
-              <p>按代码/名称/拼音搜索添加 A 股、ETF 或场外基金，或在设置页一键导入已有的 JSON 备份与本地数据目录。</p>
+              <h3>管理自选分组与模拟定投</h3>
+              <p>自定义 19 项行情列、彩色分组与加入基准价，或配置每日/每周/每月模拟定投计划自动记账与历史回测。</p>
             </div>
             <div class="bento-card">
               <span class="step-num">STEP 03</span>
-              <h3>多周期看盘与通道追踪</h3>
-              <p>用滚轮与键盘在多周期 K 线中自由缩放穿梭，或在指数与个股分析页洞察长短期 ±1.5σ 回归位置。</p>
+              <h3>多周期图表与深度复盘</h3>
+              <p>在 14 周期专业 K 线、近 5 年财报毛玻璃缩放图、多因子综合选股与 ±1.5σ 回归通道中高效洞察市场结构。</p>
             </div>
           </div>
         </div>
@@ -1227,35 +1225,41 @@
           </div>
           <div class="faq-list">
             <details class="faq-item" open>
-              <summary>FinDock 会上传我的自选股或持仓数据吗？</summary>
+              <summary>不登录可以使用吗？会强制上传我的自选股或持仓数据吗？</summary>
               <p>
-                绝对不会。所有自选、持仓、指数目录与设置均以原子 JSON 方式仅保存在你的本机数据目录；诊断日志自动脱敏，绝不记录份额、金额或完整自选列表，软件也不包含任何账号系统或埋点。
+                绝对不会。桌面端与 Android 端默认以纯本地原子 JSON 方式运行，不登录即可永久免费使用看盘、K 线、选股与持仓统计；仅在你主动注册并登录可选云账号（免填服务器地址、零配置直连）后才同步自选、分组、持仓与定投计划，诊断日志严格脱敏。
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>免费版与 Pro 云服务增强版有什么区别？</summary>
+              <p>
+                全平台基础看盘、14 周期 K 线、综合选股、基本面体检、模拟定投，以及 Web / Windows / macOS / Android 四端不限量自选、分组与持仓云同步均永久免费；可选 Pro 增强版（¥8/月，仅用于分摊云端 5 年历史数据库存储与席位聚合算力成本）额外解锁近 5 年历史归档与游资席位追踪。
               </p>
             </details>
             <details class="faq-item">
               <summary>macOS 首次打开提示“已损坏”或“无法验证开发者”怎么办？</summary>
               <p>
-                因为开源版本未使用付费 Apple Developer 证书公证，首次拖入「应用程序」后在终端运行一次
+                由于未接入付费 Apple Developer 证书公证，首次拖入「应用程序」后在终端运行一次
                 <code>xattr -cr /Applications/FinDock.app</code> 即可正常打开。
               </p>
             </details>
             <details class="faq-item">
-              <summary>对数回归通道和“阶段性转稳/转弱”是买卖信号吗？</summary>
+              <summary>亮点风险体检、筹码分散度或对数回归通道是买卖信号吗？</summary>
               <p>
-                不是。所有回归中轨、±1.5σ 通道位置提醒与局部通道阶段观察均属于历史数据的客观统计学规则，仅辅助审视历史波动区间，绝不构成任何投资或交易建议。
+                不是。所有财报指标、筹码评估、±1.5σ 通道位置提醒与局部阶段观察均属于公开历史数据的客观统计学规则，仅辅助审视历史结构，绝不构成任何投资或交易建议。
               </p>
             </details>
             <details class="faq-item">
               <summary>如何跨设备迁移或备份自选与持仓？Android 备份保存在哪里？</summary>
               <p>
-                打开「应用设置」点击「导出备份」即可生成含 SHA-256 校验和的轻量 JSON 文件（不含缓存与日志）。在 Android 端，备份会通过原生接口直接保存至手机公共目录
-                <code>/storage/emulated/0/Download/FinDock/findock-backup-YYYYMMDD-HHmmss.json</code>（手机「文件管理 → 下载 → FinDock」直接可见，卸载重装不丢失），并支持一键「转发 / 分享到微信」与跨端无损导入。
+                除登录免费云账号实现四端实时同步外，亦可在「应用设置」点击「导出备份」生成含 SHA-256 校验和的 JSON 文件。Android 端备份直接保存至手机公共目录
+                <code>/storage/emulated/0/Download/FinDock/findock-backup-YYYYMMDD-HHmmss.json</code>（卸载重装不丢失），并支持一键转发分享。
               </p>
             </details>
             <details class="faq-item">
               <summary>某一历史行情接口波动时，K 线和分时图会空白吗？</summary>
               <p>
-                不会。K 线、分时、五日与指数/个股多年回归历史均内置「东财数字分片 → 腾讯 → 新浪」多源自动回退与空响应防护，单个历史网关断连时会自动切换备选源并保留有效本地缓存。
+                不会。K 线、分时、五日与多年回归历史均内置多源自动回退与空响应防护，单个历史网关波动时会自动切换备选源并保留有效本地缓存。
               </p>
             </details>
           </div>
@@ -1266,16 +1270,16 @@
     <footer>
       <div class="container">
         <p style="margin-bottom: 8px">
-          <strong>FinDock（财坞）</strong> · MIT Open Source ·
+          <strong>FinDock（财坞）</strong> · 跨平台只读行情与分析工作台 ·
           <a href="https://github.com/Leemuss/FinDock" target="_blank" rel="noopener">GitHub</a> ·
           <a href="https://github.com/Leemuss/FinDock/releases" target="_blank" rel="noopener">Releases</a> ·
           <a href="https://github.com/Leemuss/FinDock/issues" target="_blank" rel="noopener">问题反馈</a>
         </p>
         <p style="margin-bottom: 6px">
-          开源参考与致谢：综合选股与股票每日数据中心设计参考了开源项目
+          参考与致谢：综合选股与股票每日数据中心设计参考了开源项目
           <a href="https://github.com/myhhub/stock" target="_blank" rel="noopener">myhhub/stock</a>，特此致谢。
         </p>
-        <p>免责声明：本软件仅提供公开行情展示与本地统计分析，不连接券商账户，不构成任何投资建议。数据请以交易所及基金管理人正式披露为准。</p>
+        <p>免责声明：本软件仅提供公开行情展示、统计学整理与跨端同步效率工具，不连接券商账户，不构成任何投资建议。数据请以交易所及基金管理人正式披露为准。</p>
       </div>
     </footer>
 

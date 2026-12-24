@@ -18,7 +18,7 @@
   <a href="https://github.com/Leemuss/FinDock/releases">
     <img src="https://img.shields.io/github/downloads/Leemuss/FinDock/total?style=for-the-badge&label=Downloads&color=0ea5e9" alt="Downloads" />
   </a>
-  <a href="#-全平台下载v1102">
+  <a href="#-全平台下载v1103">
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20Web-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
   </a>
 </p>
@@ -30,7 +30,7 @@
   &nbsp;·&nbsp;
   <a href="#-功能一览">✨ 功能一览</a>
   &nbsp;·&nbsp;
-  <a href="#-全平台下载v1102">📦 全平台下载</a>
+  <a href="#-全平台下载v1103">📦 全平台下载</a>
   &nbsp;·&nbsp;
   <a href="#-常见问题-faq">❓ FAQ</a>
   &nbsp;·&nbsp;
@@ -128,17 +128,17 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 
 ---
 
-## 📦 全平台下载（v1.10.2）
+## 📦 全平台下载（v1.10.3）
 
 > 官网直链与 GitHub Releases 同步发布，桌面端与 Android 端均内置自动检测与秒级热更新。也可前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部历史版本。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.10.2-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
-| **macOS** | Intel (x64) | [FinDock-1.10.2-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.10.2.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-Setup-1.10.2.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.10.2.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-Portable-1.10.2.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.10.2-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.10.2/FinDock-1.10.2-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.10.3-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
+| **macOS** | Intel (x64) | [FinDock-1.10.3-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.10.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-Setup-1.10.3.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.10.3.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-Portable-1.10.3.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.10.3-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
 
 > **macOS 首次启动提示**：首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

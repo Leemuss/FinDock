@@ -1,38 +1,38 @@
 {
-  "version": "1.10.3",
+  "version": "1.10.4",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-24T04:00:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.3",
-  "releaseNotes": "### FinDock v1.10.3 中午收盘 + 下午收盘双节点自动入库与清晰状态展示（全端秒级热更新）\n- **中午收盘（11:32）+ 下午收盘（15:02）双节点入库**：交易日午休 11:32 与下午收盘 15:02 云端均自动极速入库全 A 股 5 档主力资金流、涨停复盘池、全市场成交额与选股快照；下午收盘自动覆盖午盘快照为全天终值，告别午休复盘看不到当日数据。\n- **午盘 / 收盘清晰可视化标识**：股票每日数据中心（每日股票 / 主力资金流 / 涨停复盘）、综合选股及个股盘口「主力资金流」顶部均醒目展示「YYYY-MM-DD 中午收盘 · HH:mm 入库」或「YYYY-MM-DD 下午收盘 · HH:mm 入库」徽章与更新节律提示；个股历史主力资金流表格首行日期旁追加「午盘」/「收盘」内联标签，一目了然。\n- **收盘即同步与自愈加固**：云端直读上证指数权威交易日彻底防串期，支持 11:31 午盘与 15:01 收盘按需 120ms 即时自愈补采。",
+  "publishedAt": "2026-12-24T08:45:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.4",
+  "releaseNotes": "### FinDock v1.10.4 全市场成交额盘中实时刷新 + 全链路数据准确性深度修复（全端热更新）\n- **全市场成交额盘中实时刷新 & 盘后双源精准校验**：前端市场成交额卡片新增交易时段 30 秒自动刷新并实时联动上证/深证/北证实时指数行情（盘中秒级跳动）；云端接入腾讯官方指数行情双源兜底与自动回写自愈，彻底杜绝单一网关断连导致成交额停留在盘中旧值或丢失历史涨跌幅。\n- **主力资金流三层同口径容灾 & 快照交易日防错位**：东财 `push2` 断连时自动切换东财官方同口径全市场资金流（补齐全部净流出大盘股，杜绝漏股与反向口径）；全市场股票快照强制按权威交易日定锚，彻底杜绝盘中/早盘后采集污染前一日历史。\n- **大宗交易单位与每日数据字段全对齐**：修复大宗交易历史成交额 10,000× 单位放大问题，并统一对齐涨停复盘池、龙虎榜与大宗交易云端字段契约（连板统计、封板资金、炸板次数、上榜原因与折溢价百分比全量精确显示）。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.10.3.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/findock-hot-bundle-1.10.3.json.gz",
-      "size": 397648
+      "name": "findock-hot-bundle-1.10.4.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/findock-hot-bundle-1.10.4.json.gz",
+      "size": 398278
     },
     "android": {
-      "name": "FinDock-1.10.3-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-android.apk",
+      "name": "FinDock-1.10.4-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/FinDock-1.10.4-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.10.3.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-Setup-1.10.3.exe",
+      "name": "FinDock-Setup-1.10.4.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/FinDock-Setup-1.10.4.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.10.3.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-Portable-1.10.3.exe",
+      "name": "FinDock-Portable-1.10.4.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/FinDock-Portable-1.10.4.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.10.3-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-mac-arm64.dmg",
+      "name": "FinDock-1.10.4-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/FinDock-1.10.4-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.10.3-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.3/FinDock-1.10.3-mac-x64.dmg",
+      "name": "FinDock-1.10.4-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.4/FinDock-1.10.4-mac-x64.dmg",
       "size": 103900000
     }
   }

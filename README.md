@@ -18,7 +18,7 @@
   <a href="https://github.com/Leemuss/FinDock/releases">
     <img src="https://img.shields.io/github/downloads/Leemuss/FinDock/total?style=for-the-badge&label=Downloads&color=0ea5e9" alt="Downloads" />
   </a>
-  <a href="#-全平台下载v1104">
+  <a href="#-全平台下载v1110">
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20Web-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
   </a>
 </p>
@@ -30,7 +30,7 @@
   &nbsp;·&nbsp;
   <a href="#-功能一览">✨ 功能一览</a>
   &nbsp;·&nbsp;
-  <a href="#-全平台下载v1104">📦 全平台下载</a>
+  <a href="#-全平台下载v1110">📦 全平台下载</a>
   &nbsp;·&nbsp;
   <a href="#-常见问题-faq">❓ FAQ</a>
   &nbsp;·&nbsp;
@@ -116,29 +116,29 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 | :--- | :---: | :--- |
 | **综合选股** | `⌘/Ctrl+5` | 内置 **10 套客观多因子策略预设** + 自由条件组合实时筛选，支持一键批量加入指定自选分组并自动记录加入基准价。 |
 | **股票每日数据中心** | `⌘/Ctrl+6` | 一站聚合 **7 大每日复盘栏目**：每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF。 |
-| **游资与机构席位追踪** | `⌘/Ctrl+Y` | **Pro 专属**：支持任意历史交易日切换、活跃游资席位图谱、营业部历史胜率回测、毫秒级机构专用席位排行，整行点击分页穿透近 5 年历史买卖轨迹与多层 Quick Look 返回。 |
+| **游资与机构席位追踪** | `⌘/Ctrl+Y` | 支持**免费体验**最新交易日 Top 5 活跃游资、营业部胜率回测、机构专用席位排行及单席位最新 3 条轨迹穿透；Pro 解锁任意历史交易日切换、全量分页与近 5 年完整买卖轨迹回溯。 |
 | **指数与个股对数回归通道** | `⌘/Ctrl+7/8` | 中证红利全收益 `H00922` 与全球核验基准 `±1.5σ` 对数回归通道；个股/ETF 与场外公募基金单位净值严格隔离计算。 |
 
 ### 四、19 列专业自选、模拟定投自动记账与零配置四端同步
 
 - **专业自选列表（19 项可自定义列 + 自选后收益追踪）** (`⌘/Ctrl+9`)：支持自定义彩色分组、任意表头排序、**19 项实时行情与自选复盘字段**（最新、涨幅、涨跌、自选后收益、自选价差、加入价、换手、成交额、量比、振幅、市盈率、市净率、总市值、流通市值、今开、最高、最低、昨收、加入日期）及 4 套快捷列方案；点击任意标的弹出毛玻璃多层 Quick Look 悬浮看盘窗。
-- **模拟定投引擎 & 持有统计自动记账** (`⌘/Ctrl+0`)：内置类支付宝基金定投规则（支持 **每日 / 每周指定星期 / 每双周 / 每月指定日期**），到期自动按净值/行情追加持仓并支持 **近 1 / 3 / 5 年历史回测对比一次性买入**；持有统计支持份额、金额、当日盈亏、合计四项独立隐私掩码保护，场外基金严格区分盘中估算与官方确认净值。
+- **模拟定投引擎 & 持有统计自动记账** (`⌘/Ctrl+0`)：内置类支付宝基金定投规则（支持 **每日 / 每周指定星期 / 每双周 / 每月指定日期**），提供 **定投中 / 定投暂停 / 已关闭** 三态生命周期管理与原持仓金额/股数/成本价自由修改（补投与定投严格在原有持仓基础上累加计算），支持 **近 1 年 / 近 3 年 / 近 5 年 / 成立以来** 全历史定投回测对比一次性买入；持有统计支持份额、金额、当日盈亏、合计四项独立隐私掩码保护，场外基金严格区分盘中估算与官方确认净值。
 - **零配置四端云同步（免费版不限量 & 可选 Pro 增强版）**：不登录即可纯本地永久免费使用；打开账号窗口免填服务器地址、仅输入邮箱密码即可免费注册登录，享受 **Web / Windows / macOS / Android 四端不限量自选股 / 分组 / 持仓 / 定投自动云同步**（并保留高级自建节点折叠入口）。可选 **云服务增强版 Pro（¥8/月服务器托管分摊）** 解锁近 5 年 MySQL 历史归档与游资席位追踪。
 - **全端秒级热更新 & 原生备份**：macOS / Windows / Android 均支持 SHA-256 校验轻量热更新包秒级免重装生效（异常自动回退）；Android 导出备份直写 `/storage/emulated/0/Download/FinDock/`（卸载不丢失）并支持一键分享。
 
 ---
 
-## 📦 全平台下载（v1.10.10）
+## 📦 全平台下载（v1.11.0）
 
 > 官网直链与 GitHub Releases 同步发布，桌面端与 Android 端均内置自动检测与秒级热更新。也可前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部历史版本。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.10.10-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.10/FinDock-1.10.10-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
-| **macOS** | Intel (x64) | [FinDock-1.10.10-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.10.10/FinDock-1.10.10-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.10.10.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.10/FinDock-Setup-1.10.10.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.10.10.exe](https://github.com/Leemuss/FinDock/releases/download/v1.10.10/FinDock-Portable-1.10.10.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.10.10-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.10.10/FinDock-1.10.10-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.11.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
+| **macOS** | Intel (x64) | [FinDock-1.11.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.11.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-Setup-1.11.0.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.11.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-Portable-1.11.0.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.11.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
 
 > **macOS 首次启动提示**：首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

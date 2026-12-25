@@ -18,7 +18,7 @@
   <a href="https://github.com/Leemuss/FinDock/releases">
     <img src="https://img.shields.io/github/downloads/Leemuss/FinDock/total?style=for-the-badge&label=Downloads&color=0ea5e9" alt="Downloads" />
   </a>
-  <a href="#-全平台下载v1130">
+  <a href="#-全平台下载v1140">
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20Web-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
   </a>
 </p>
@@ -30,7 +30,7 @@
   &nbsp;·&nbsp;
   <a href="#-功能一览">✨ 功能一览</a>
   &nbsp;·&nbsp;
-  <a href="#-全平台下载v1130">📦 全平台下载</a>
+  <a href="#-全平台下载v1140">📦 全平台下载</a>
   &nbsp;·&nbsp;
   <a href="#-常见问题-faq">❓ FAQ</a>
   &nbsp;·&nbsp;
@@ -100,7 +100,7 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 | :--- | :---: | :--- |
 | **市场概览 & 市场成交额** | `⌘/Ctrl+1` | 展示 A 股 10 大核心指数 Bento 卡片、**沪深北全市场成交额与历史波动图**（盘中线性推算全天量能 + 毛玻璃全屏放大 + K 线级惯性滑动/双指缩放/缩略图导览 + 区间联动明细）、全球股指速览、市场广度及行业成分股 8 维排序钻取与滚动位置记忆。 |
 | **全球市场** | `⌘/Ctrl+2` | 收录美洲、亚太港台、欧洲共 **27 个国际主要股指**，内置 **美股热门 / 港股核心活跃 / 热门中概股** 榜单；支持双源检索 A 股、北交所、ETF/LOF、公募基金、美股、美股粉单 OTC（如 `LKNCY`）、港股、日韩台欧股、外汇与期货。 |
-| **实时消息** | `⌘/Ctrl+3` | 实时聚合 7×24 财经快讯与公开财经资讯，支持分类筛选与财经要闻标识。 |
+| **实时消息** | `⌘/Ctrl+3` | 实时聚合 7×24 财经快讯与公开财经资讯，支持后台静默监测新消息、顶部「有 N 条新消息，点击显示」悬浮提醒胶囊、新条目高亮与侧栏/移动导航未读红点。 |
 | **指数行情** | `⌘/Ctrl+4` | 覆盖 A 股 10 大指数与全球 27 大股指（共 **37 个主要股指**），按地区分组查看完整分时、五日与 14 周期专业 K 线及副图指标。 |
 
 ### 二、14 周期专业图表、基本面深度体检与盘中资金流
@@ -116,7 +116,7 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 | 模块 | 快捷键 | 功能说明 |
 | :--- | :---: | :--- |
 | **综合选股** | `⌘/Ctrl+5` | 内置 **10 套客观多因子策略预设** + 自由条件组合实时筛选，支持一键批量加入指定自选分组并自动记录加入基准价。 |
-| **股票每日数据中心 & 深度分析** | `⌘/Ctrl+6` | 一站聚合 **11 大栏目**：新增 **全市场实时人气热度榜 Top 100（含排名飙升变动）**、**情绪复盘（连板天梯图 + 近 7/30/90/250 日成交额与涨停周期联动图）**、**连续主力资金净流入异动榜**、**机构专用与溢价大宗交易扫描**，以及每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF。 |
+| **股票每日数据中心 & 深度分析** | `⌘/Ctrl+6` | 一站聚合 **11 大栏目**（桌面宽屏横向胶囊切换，手机端升级为紧凑分类触发条 + 4 格高频快捷栏 + 双分组 2 列原生底栏选择器）：含全市场实时人气热度榜 Top 100、情绪复盘（连板天梯图 + 近 7/30/90/250 日周期联动图）、连续主力资金净流入异动榜、机构专用与溢价大宗交易扫描，以及每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF。 |
 | **游资与机构席位追踪** | `⌘/Ctrl+Y` | 支持**免费体验**最新交易日 Top 5 活跃游资、营业部胜率回测、机构专用席位排行及单席位最新 3 条轨迹穿透；Pro 解锁任意历史交易日切换、全量分页与近 5 年完整买卖轨迹回溯。 |
 | **指数与个股对数回归通道** | `⌘/Ctrl+7/8` | 中证红利全收益 `H00922` 与全球核验基准 `±1.5σ` 对数回归通道；个股/ETF 与场外公募基金单位净值严格隔离计算。 |
 
@@ -124,22 +124,22 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 
 - **专业自选列表（19 项可自定义列 + 自选后收益追踪）** (`⌘/Ctrl+9`)：支持自定义彩色分组、任意表头排序、**19 项实时行情与自选复盘字段**（最新、涨幅、涨跌、自选后收益、自选价差、加入价、换手、成交额、量比、振幅、市盈率、市净率、总市值、流通市值、今开、最高、最低、昨收、加入日期）及 4 套快捷列方案；点击任意标的弹出毛玻璃多层 Quick Look 悬浮看盘窗。
 - **模拟定投引擎 & 持有统计自动记账** (`⌘/Ctrl+0`)：内置类支付宝基金定投规则（支持 **每日 / 每周指定星期 / 每双周 / 每月指定日期**），提供 **定投中 / 定投暂停 / 已关闭** 三态生命周期管理与原持仓金额/股数/成本价自由修改（补投与定投严格在原有持仓基础上累加计算），支持 **近 1 年 / 近 3 年 / 近 5 年 / 成立以来** 全历史定投回测对比一次性买入；持有统计支持份额、金额、当日盈亏、合计四项独立隐私掩码保护，场外基金严格区分盘中估算与官方确认净值。
-- **零配置四端云同步（免费版不限量 & 可选 Pro 增强版）**：不登录即可纯本地永久免费使用；打开账号窗口免填服务器地址、仅输入邮箱密码即可免费注册登录，享受 **Web / Windows / macOS / Android 四端不限量自选股 / 分组 / 持仓 / 定投自动云同步**（并保留高级自建节点折叠入口）。可选 **云服务增强版 Pro（¥8/月服务器托管分摊）** 解锁近 5 年 MySQL 历史归档与游资席位追踪。
+- **零配置四端云同步（免费版不限量 & 可选 Pro 增强版）**：不登录即可纯本地永久免费使用；打开账号窗口免填服务器地址、仅输入邮箱密码即可免费注册登录，享受 **Web / Windows / macOS / Android 四端不限量自选股 / 分组 / 持仓 / 定投自动云同步**（并保留高级自建节点折叠入口）。可选 **云服务增强版 Pro（¥8/月服务器托管分摊）** 解锁近 5 年云端历史归档与游资席位追踪。
 - **全端秒级热更新 & 原生备份**：macOS / Windows / Android 均支持 SHA-256 校验轻量热更新包秒级免重装生效（异常自动回退）；Android 导出备份直写 `/storage/emulated/0/Download/FinDock/`（卸载不丢失）并支持一键分享。
 
 ---
 
-## 📦 全平台下载（v1.13.0）
+## 📦 全平台下载（v1.14.0）
 
 > 官网直链与 GitHub Releases 同步发布，桌面端与 Android 端均内置自动检测与秒级热更新。也可前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部历史版本。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.13.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.13.0/FinDock-1.13.0-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
-| **macOS** | Intel (x64) | [FinDock-1.13.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.13.0/FinDock-1.13.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.13.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.13.0/FinDock-Setup-1.13.0.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.13.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.13.0/FinDock-Portable-1.13.0.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.13.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.13.0/FinDock-1.13.0-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.14.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
+| **macOS** | Intel (x64) | [FinDock-1.14.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.14.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-Setup-1.14.0.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.14.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-Portable-1.14.0.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.14.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
 
 > **macOS 首次启动提示**：首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash
@@ -153,7 +153,7 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 - **Q：不登录账号可以使用吗？注册登录需要自己配置服务器吗？**
   A：不需要。桌面端与 Android 端默认采用**纯本地原子存储模式**，不登录即可永久免费使用看盘、K 线、选股、定投与本地持仓统计；如需跨设备同步，直接输入邮箱与密码即可**零配置免费注册**并直连官方云服务，自动同步不限量自选股、分组、持仓与定投计划（高级自建用户亦可展开「自定义节点」切换自建地址）。
 - **Q：免费版与 Pro 云服务增强版有什么区别？**
-  A：基础看盘、14 周期 K 线、综合选股、基本面体检、模拟定投、以及 **四端不限量自选/分组/持仓云同步** 全部永久免费；Pro 增强版（¥8/月，仅用于分摊云端 5 年历史数据库存储与席位聚合算力成本）额外解锁 **近 5 年 MySQL 云端历史归档**、**游资与机构席位追踪** 及更多并发配额。
+  A：基础看盘、14 周期 K 线、综合选股、基本面体检、模拟定投、以及 **四端不限量自选/分组/持仓云同步** 全部永久免费；Pro 增强版（¥8/月，仅用于分摊云端 5 年历史归档存储与席位聚合算力成本）额外解锁 **近 5 年云端历史归档**、**游资与机构席位追踪** 及更多并发配额。
 - **Q：Android 端导出的备份保存在哪里？**
   A：导出后直接写入手机公共目录 `/storage/emulated/0/Download/FinDock/findock-backup-YYYYMMDD-HHmmss.json`（手机「文件管理 → 下载 / Download → FinDock」可直接查看，卸载重装不丢失），并支持一键系统分享转发。
 - **Q：网络波动或某一历史接口异常时图表会空白吗？**

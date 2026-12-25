@@ -1,38 +1,38 @@
 {
-  "version": "1.10.8",
+  "version": "1.10.9",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-25T02:35:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.8",
-  "releaseNotes": "### FinDock v1.10.8 全端按钮圆角交互一致化 + 全市场涨跌分布 5 级高可用治理（全端热更新）\n- **彻底消除椭圆/胶囊按钮点击蓝色矩形割裂感**：全局禁用移动端浏览器默认矩形点击高亮（`-webkit-tap-highlight-color: transparent`），为扩大触控热区伪元素补齐圆角继承，将键盘焦点环升级为严格贴合按钮真实圆角的同心光环，并为全端底栏胶囊（24px 同心圆角）、K 线周期胶囊、筛选标签与标准按钮补齐一致的按压反馈。\n- **沪深京全市场涨跌分布 5 级多源高可用 + 防空覆写**：扩展东方财富 `push2` 镜像池至 6 节点，新增财联社全市场实时 `up_down_dis`、东方财富选股实时计数、云端 `/api/v1/market/breadth`（含 MySQL 历史快照兜底）与本地持久化缓存 5 级容错，并在渲染层阻止单次轮询空响应清除已有数据，彻底告别涨跌分布「时有时无」。",
+  "publishedAt": "2026-12-25T02:56:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.9",
+  "releaseNotes": "### FinDock v1.10.9 Web 登录页 Apple HIG 重构 + 跨端卡密一键复制修复（全端热更新）\n- **修复 Web 登录页文字看不清并全面对齐 Apple HIG**：修复登录卡片未定义语义变量导致浅色模式出现深灰底黑字的严重对比度问题，按 Apple HIG 重构为纯分组画布 + 不透明 22px 卡片 + 44px 表单控件与双模式（浅色/深色）自动响应，全文本及占位符严格满足 WCAG >= 4.5:1，并清零全应用未定义 CSS 变量。\n- **彻底修复生成 Pro 卡密后无法复制**：新增兼容 HTTP 非安全站点、HTTPS、桌面端与 Android WebView 的跨端剪贴板工具（Clipboard API + `<textarea>` `execCommand` 双通路回退），签发卡密区升级为点击全选/可自由手动复制的等宽文本框，单条与批量复制均提供即时「✓ 已复制」勾选反馈。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.10.8.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/findock-hot-bundle-1.10.8.json.gz",
-      "size": 419926
+      "name": "findock-hot-bundle-1.10.9.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/findock-hot-bundle-1.10.9.json.gz",
+      "size": 421876
     },
     "android": {
-      "name": "FinDock-1.10.8-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-android.apk",
+      "name": "FinDock-1.10.9-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/FinDock-1.10.9-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.10.8.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-Setup-1.10.8.exe",
+      "name": "FinDock-Setup-1.10.9.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/FinDock-Setup-1.10.9.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.10.8.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-Portable-1.10.8.exe",
+      "name": "FinDock-Portable-1.10.9.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/FinDock-Portable-1.10.9.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.10.8-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-mac-arm64.dmg",
+      "name": "FinDock-1.10.9-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/FinDock-1.10.9-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.10.8-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-mac-x64.dmg",
+      "name": "FinDock-1.10.9-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.9/FinDock-1.10.9-mac-x64.dmg",
       "size": 103900000
     }
   }

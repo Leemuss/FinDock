@@ -1,38 +1,38 @@
 {
-  "version": "1.10.5",
+  "version": "1.10.6",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-24T09:15:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.5",
-  "releaseNotes": "### FinDock v1.10.5 指数与个股分析云端秒开 + 毛玻璃全屏缩放 + macOS 原生日历交互（全端热更新）\n- **指数分析 & 个股分析接入云端 MySQL 加速**：新增云端长周期对数回归序列缓存表并每日预热全部核验指数及自选/热门标的，桌面端、Android 与 Web 端共享毫秒级加载体验。\n- **统一 macOS 全屏毛玻璃缩放弹窗**：`RegressionChannelChart` 全面接入与市场成交额/基本面体检一致的毛玻璃全屏放大弹窗，支持滚轮/双指缩放、惯性平移、底部全景缩略图快滑、十字光标与区间指标联动。\n- **macOS 原生日历选择与极简快选流**：全面替换手工 `yyyy-MM-dd` 文本输入，改为适配明暗主题的原生日历选择器 + 一键快捷预设（近3月 / 近6月 / 年初至今 / 近1年）+ 图上点选起点；个股分析新增「我的自选快选」「常用参考标的」与近期切换条。\n- **数据库元数据实时刷新**：云端持久化关闭 24h 元数据缓存并在采集完成后自动 `ANALYZE TABLE`，确保数据库管理工具实时展示最新 `UPDATE_TIME`。",
+  "publishedAt": "2026-12-25T01:50:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.6",
+  "releaseNotes": "### FinDock v1.10.6 专业 K 线精准十字查价 + 标准笔直五轨泳道线 + 移动端横屏全屏（全端热更新）\n- **K 线图精准单柱点选、横线价格坐标与一键关闭**：重构触控与鼠标十字状态机，支持手机轻触精确选中单根 K 线、长按进入十字查价拖动，完整绘制水平价格虚线 + 右轴价签 + 左侧相对涨跌幅标尺 + 收盘锚点；详情浮窗新增 `‹ / ›` 逐根微调与 `×` 关闭按钮，支持再点当前柱/点击外部/`Esc` 立即退出。\n- **全球标准笔直平行五轨泳道线（彻底告别折弯）**：对齐 TradingView 等距交易柱索引 OLS 拟合标准，彻底消除周末、长假及周/月线切换造成的泳道折弯，升级 `+1.5σ / +1σ / 0σ 中轨 / -1σ / -1.5σ` 五轨平行分区渲染并展示通道拟合度 `R²`；修复局部通道选中节假日无响应问题。\n- **默认新增 `1周`、`30天` 与个股自定义区间 + 移动端横屏全屏**：指数与个股分析主区间及局部通道全面加入 `1周`、`30天` 与自定义日历；全屏按钮精简为「全屏」，手机竖屏下自动开启横屏全屏（支持一键切回竖屏），触控与全景缩略图 1:1 像素对齐。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.10.5.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/findock-hot-bundle-1.10.5.json.gz",
-      "size": 406904
+      "name": "findock-hot-bundle-1.10.6.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/findock-hot-bundle-1.10.6.json.gz",
+      "size": 416418
     },
     "android": {
-      "name": "FinDock-1.10.5-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/FinDock-1.10.5-android.apk",
+      "name": "FinDock-1.10.6-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/FinDock-1.10.6-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.10.5.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/FinDock-Setup-1.10.5.exe",
+      "name": "FinDock-Setup-1.10.6.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/FinDock-Setup-1.10.6.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.10.5.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/FinDock-Portable-1.10.5.exe",
+      "name": "FinDock-Portable-1.10.6.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/FinDock-Portable-1.10.6.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.10.5-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/FinDock-1.10.5-mac-arm64.dmg",
+      "name": "FinDock-1.10.6-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/FinDock-1.10.6-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.10.5-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.5/FinDock-1.10.5-mac-x64.dmg",
+      "name": "FinDock-1.10.6-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.6/FinDock-1.10.6-mac-x64.dmg",
       "size": 103900000
     }
   }

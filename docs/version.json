@@ -1,38 +1,38 @@
 {
-  "version": "1.11.0",
+  "version": "1.12.0",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-25T07:30:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.11.0",
-  "releaseNotes": "### FinDock v1.11.0 持仓自由修改 + 定投累加与三态管理 + 成立以来回测 + 自选默认记现价 + 游资免费体验（全端热更新）\n- **持有统计支持随时修改 & 定投原基础累加**：持仓明细新增行内「修改」弹窗，支持直接调整持有金额、持有股数与成本/定投均价并实时展示累计持有收益；录入或执行定投均在原有持仓基础上累加计算，彻底避免覆盖原有持仓数据。\n- **修复近 5 年定投测算 & 新增「成立以来」回测**：接入个股/ETF/公募基金全历史走势（最高 4500+ 交易日），全面修复近 5 年定投回测长度受限问题，并新增「成立以来」全周期测算对比。\n- **定投计划三态生命周期管理**：新增「定投中 / 定投暂停 / 已关闭」三种状态，支持状态胶囊展示、分状态筛选与一键暂停/恢复/关闭/重开；暂停或关闭状态不触发自动扣款记账。\n- **自选收益默认自动记现价**：从任意入口加入自选或批量加入自选分组时，默认自动拉取并记录当前实时价格作为收益基准价，已有缺失基准价的标的亦在行情刷新后自动补齐。\n- **游资追踪上线免费体验模式**：移除全屏空白拦路墙，访客与免费用户可直接体验最新交易日 Top 5 活跃游资、胜率回测、机构专用席位以及单席位最新 3 笔真实轨迹穿透，随时按需升级 Pro 解锁近 5 年完整历史。",
+  "publishedAt": "2026-12-25T08:10:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.12.0",
+  "releaseNotes": "### FinDock v1.12.0 全端扫码下载互联 + MySQL 情绪/资金/席位深度分析 + 智能条件提醒中心（全端热更新）\n- **全端多平台下载与扫码直达中心**：新增本机零外部依赖 SVG 二维码扫码下载与直达弹窗，覆盖 macOS (Apple Silicon/Intel)、Windows (安装/便携版)、Android APK、Web 网页端及 iOS Safari「添加到主屏幕」PWA 引导，自动绑定最新版本号。\n- **情绪复盘与连板天梯驾驶舱**：在每日数据中心上线「情绪复盘」首栏，展示最新连板梯队天梯图（点击直开 Quick Look）、封板率/最高连板高度指标卡与全屏可放大「成交额 + 涨停数 + 最高连板」联动情绪周期图（免费体验近 7 日，Pro 解锁近 30/90/250 日）。\n- **连续主力资金异动榜 & 机构大宗扫描**：聚合近 5 年全市场主力流向与大宗交易数据，新增「连续主力异动（连流入天数 / 5·10·20日累计）」与「机构专用 / 溢价 / 深折价大宗扫描」（支持免费 Top 5 体验与 Pro 全量分页）。\n- **个股资金与席位全景档案**：在个股深度体检与 Quick Look 新增「资金与席位」分栏，一站聚合近 5/10/20/60 日主力累计净流入、连续流向天数、近 1 年高频龙虎榜游资/机构席位与大宗交易折溢价。\n- **智能条件提醒中心**：支持目标价涨破/跌破、对数回归通道 ±1.5σ 上下轨触及以及关注游资/机构席位盘后上榜提醒；规则跨四端自动同步，支持顶栏未读角标、应用内浮层与系统级通知。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.11.0.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/findock-hot-bundle-1.11.0.json.gz",
-      "size": 432111
+      "name": "findock-hot-bundle-1.12.0.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/findock-hot-bundle-1.12.0.json.gz",
+      "size": 469074
     },
     "android": {
-      "name": "FinDock-1.11.0-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-android.apk",
+      "name": "FinDock-1.12.0-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/FinDock-1.12.0-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.11.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-Setup-1.11.0.exe",
+      "name": "FinDock-Setup-1.12.0.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/FinDock-Setup-1.12.0.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.11.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-Portable-1.11.0.exe",
+      "name": "FinDock-Portable-1.12.0.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/FinDock-Portable-1.12.0.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.11.0-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-mac-arm64.dmg",
+      "name": "FinDock-1.12.0-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/FinDock-1.12.0-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.11.0-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.11.0/FinDock-1.11.0-mac-x64.dmg",
+      "name": "FinDock-1.12.0-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.12.0/FinDock-1.12.0-mac-x64.dmg",
       "size": 103900000
     }
   }

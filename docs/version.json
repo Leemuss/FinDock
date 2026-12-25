@@ -1,38 +1,38 @@
 {
-  "version": "1.10.7",
+  "version": "1.10.8",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-25T02:10:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.7",
-  "releaseNotes": "### FinDock v1.10.7 Apple Design System 全端视觉与无障碍深度校准（全端热更新）\n- **全面对齐 Apple HIG 设计体系**：校准浅色（`#f2f2f7` / `#ffffff`）与纯正深色（`#000000` / `#1c1c1e` / `#2c2c2e`）语义令牌，全应用主/次/辅助/强调色文字与按钮对比度经自动化测试严格满足 WCAG 2.x >= 4.5:1。\n- **两层材质规范（Liquid Glass 分层）**：内容层卡片与图表容器回归纯净不透明表面，仅在侧边栏、顶栏、悬浮底栏与弹窗等功能层呈现细腻 Liquid Glass 层次；全面支持 `:focus-visible` 键盘焦点、`prefers-reduced-motion`、`prefers-reduced-transparency` 与 `prefers-contrast: more`。\n- **桌面端精修**：侧边栏新增一键折叠/展开（顶栏切换按钮与 `Ctrl/Cmd + \\` 快捷键）释放大屏看盘空间，精简顶栏冗余装饰图标。\n- **移动端精修**：底部导航升级为 Apple 悬浮 Liquid Glass 胶囊 Tab Bar（>= 44pt 触控热区），底部弹窗补齐标准 `36×5px` 顶部拖拽指示条与 22px 同心圆角，扩展小屏控件触控容错。",
+  "publishedAt": "2026-12-25T02:35:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.10.8",
+  "releaseNotes": "### FinDock v1.10.8 全端按钮圆角交互一致化 + 全市场涨跌分布 5 级高可用治理（全端热更新）\n- **彻底消除椭圆/胶囊按钮点击蓝色矩形割裂感**：全局禁用移动端浏览器默认矩形点击高亮（`-webkit-tap-highlight-color: transparent`），为扩大触控热区伪元素补齐圆角继承，将键盘焦点环升级为严格贴合按钮真实圆角的同心光环，并为全端底栏胶囊（24px 同心圆角）、K 线周期胶囊、筛选标签与标准按钮补齐一致的按压反馈。\n- **沪深京全市场涨跌分布 5 级多源高可用 + 防空覆写**：扩展东方财富 `push2` 镜像池至 6 节点，新增财联社全市场实时 `up_down_dis`、东方财富选股实时计数、云端 `/api/v1/market/breadth`（含 MySQL 历史快照兜底）与本地持久化缓存 5 级容错，并在渲染层阻止单次轮询空响应清除已有数据，彻底告别涨跌分布「时有时无」。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.10.7.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/findock-hot-bundle-1.10.7.json.gz",
-      "size": 417704
+      "name": "findock-hot-bundle-1.10.8.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/findock-hot-bundle-1.10.8.json.gz",
+      "size": 419926
     },
     "android": {
-      "name": "FinDock-1.10.7-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/FinDock-1.10.7-android.apk",
+      "name": "FinDock-1.10.8-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.10.7.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/FinDock-Setup-1.10.7.exe",
+      "name": "FinDock-Setup-1.10.8.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-Setup-1.10.8.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.10.7.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/FinDock-Portable-1.10.7.exe",
+      "name": "FinDock-Portable-1.10.8.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-Portable-1.10.8.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.10.7-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/FinDock-1.10.7-mac-arm64.dmg",
+      "name": "FinDock-1.10.8-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.10.7-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.7/FinDock-1.10.7-mac-x64.dmg",
+      "name": "FinDock-1.10.8-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.10.8/FinDock-1.10.8-mac-x64.dmg",
       "size": 103900000
     }
   }

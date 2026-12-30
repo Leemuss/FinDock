@@ -18,7 +18,7 @@
   <a href="https://github.com/Leemuss/FinDock/releases">
     <img src="https://img.shields.io/github/downloads/Leemuss/FinDock/total?style=for-the-badge&label=Downloads&color=0ea5e9" alt="Downloads" />
   </a>
-  <a href="#-全平台下载v1140">
+  <a href="#-全平台下载v1150">
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Android%20%7C%20Web-1d4ed8?style=for-the-badge&logo=apple&logoColor=white" alt="Platform" />
   </a>
 </p>
@@ -30,7 +30,7 @@
   &nbsp;·&nbsp;
   <a href="#-功能一览">✨ 功能一览</a>
   &nbsp;·&nbsp;
-  <a href="#-全平台下载v1140">📦 全平台下载</a>
+  <a href="#-全平台下载v1150">📦 全平台下载</a>
   &nbsp;·&nbsp;
   <a href="#-常见问题-faq">❓ FAQ</a>
   &nbsp;·&nbsp;
@@ -100,7 +100,7 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 | :--- | :---: | :--- |
 | **市场概览 & 市场成交额** | `⌘/Ctrl+1` | 展示 A 股 10 大核心指数 Bento 卡片、**沪深北全市场成交额与历史波动图**（盘中线性推算全天量能 + 毛玻璃全屏放大 + K 线级惯性滑动/双指缩放/缩略图导览 + 区间联动明细）、全球股指速览、市场广度及行业成分股 8 维排序钻取与滚动位置记忆。 |
 | **全球市场** | `⌘/Ctrl+2` | 收录美洲、亚太港台、欧洲共 **27 个国际主要股指**，内置 **美股热门 / 港股核心活跃 / 热门中概股** 榜单；支持双源检索 A 股、北交所、ETF/LOF、公募基金、美股、美股粉单 OTC（如 `LKNCY`）、港股、日韩台欧股、外汇与期货。 |
-| **实时消息** | `⌘/Ctrl+3` | 实时聚合 7×24 财经快讯与公开财经资讯，支持后台静默监测新消息、顶部「有 N 条新消息，点击显示」悬浮提醒胶囊、新条目高亮与侧栏/移动导航未读红点。 |
+| **实时消息 & 个股公告** | `⌘/Ctrl+3` | 实时聚合 7×24 财经快讯与 **自选/持仓个股交易所官方公告**，支持后台静默监测、顶部「有 N 条新消息/新公告，点击显示」悬浮提醒胶囊、新条目高亮、公告风险标红与侧栏/移动导航未读角标。 |
 | **指数行情** | `⌘/Ctrl+4` | 覆盖 A 股 10 大指数与全球 27 大股指（共 **37 个主要股指**），按地区分组查看完整分时、五日与 14 周期专业 K 线及副图指标。 |
 
 ### 二、14 周期专业图表、基本面深度体检与盘中资金流
@@ -109,14 +109,15 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 - **L1 单焦点 SSE 实时推送 & 分层刷新**：焦点标的毫秒级 SSE 增量推送报价与分时曲线，窗口后台自动休眠节流；自选与持仓列表支持 `3 / 5 / 10 / 15 秒` 合并批量刷新。
 - **分时逐笔成交 & 盘中主力资金流**：大单/超大单高亮筛选，分钟级主力/超大单/大单累计净流入曲线与多日历史流向明细。
 - **基本面深度体检五分栏 & 资金席位档案**：顶栏展开/收起与横向可滑分栏胶囊彻底解耦，提供 **亮点与风险点**、**近 5 年（24 期）完整财报趋势（营收/净利/同比/毛利率/ROE/EPS）**、**近 16 期股东户数与 5 级筹码分散度评估**、**十大流通股东持股详情** 及 **个股资金与席位全景档案**（近 5/10/20/60 日主力累计净流入、连续流向天数、近 1 年高频龙虎榜游资/机构席位与大宗交易折溢价）；财报与股东户数图表支持 1:1 像素响应式画布与全屏毛玻璃双指捏合缩放/平移。
-- **智能条件提醒中心 & 全端扫码下载互联**：支持 **目标价涨破/跌破**、**对数回归通道 `±1.5σ` 触及** 及 **关注游资/机构席位盘后龙虎榜上榜** 三类客观条件提醒（规则跨四端自动同步，支持桌面系统通知与未读红点角标）；全端内置 **多平台下载与本机 SVG 二维码扫码中心**（覆盖 macOS / Windows / Android APK / Web 与 iOS Safari PWA 主屏幕引导）。
+- **智能条件提醒 & 自动风控哨兵**：支持 **目标价涨破/跌破**、**对数回归通道 `±1.5σ` 触及**、**关注游资/机构席位盘后上榜**，以及一键开启 **持仓与自选自动风控哨兵**（官方红线公告监测、交易所两融标的调出告警、单日重挫跌停与 ST 戴帽红线提醒）；全端内置 **多平台下载与本机 SVG 二维码扫码中心**。
 
 ### 三、选股、每日数据、游资追踪与量化通道
 
 | 模块 | 快捷键 | 功能说明 |
 | :--- | :---: | :--- |
+| **市场情绪（独立工作台）** | `⌘/Ctrl+E` | 极速预聚合全景情绪中心：内置 Apple 风格 **0–100° 五维市场温度计**、全市场涨跌分布与涨跌幅中位数赚钱效应条、近 7/30/90/250 日温度/涨停/上涨占比三轨联动图、涨停主线行业 Top 8、连板梯队、跌停风险监控与两融风向摘要。 |
 | **综合选股** | `⌘/Ctrl+5` | 内置 **10 套客观多因子策略预设** + 自由条件组合实时筛选，支持一键批量加入指定自选分组并自动记录加入基准价。 |
-| **股票每日数据中心 & 深度分析** | `⌘/Ctrl+6` | 一站聚合 **11 大栏目**（桌面宽屏横向胶囊切换，手机端升级为紧凑分类触发条 + 4 格高频快捷栏 + 双分组 2 列原生底栏选择器）：含全市场实时人气热度榜 Top 100、情绪复盘（连板天梯图 + 近 7/30/90/250 日周期联动图）、连续主力资金净流入异动榜、机构专用与溢价大宗交易扫描，以及每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF。 |
+| **股票每日数据中心 & 融资融券** | `⌘/Ctrl+6` | 一站聚合 **12 大栏目**（桌面宽屏横向胶囊切换，手机端升级为紧凑分类触发条 + 4 格高频快捷栏 + 双分组 2 列原生底栏选择器）：含全市场实时人气热度榜 Top 100、**全市场融资融券全景（近 5 年两融余额/融资净买入走势、个股两融排行与标的调入/调出异动）**、情绪复盘、连续主力异动榜、机构大宗扫描，以及每日股票、主力资金流、涨停复盘池、龙虎榜、大宗交易、分红配送与每日 ETF。 |
 | **游资与机构席位追踪** | `⌘/Ctrl+Y` | 支持**免费体验**最新交易日 Top 5 活跃游资、营业部胜率回测、机构专用席位排行及单席位最新 3 条轨迹穿透；Pro 解锁任意历史交易日切换、全量分页与近 5 年完整买卖轨迹回溯。 |
 | **指数与个股对数回归通道** | `⌘/Ctrl+7/8` | 中证红利全收益 `H00922` 与全球核验基准 `±1.5σ` 对数回归通道；个股/ETF 与场外公募基金单位净值严格隔离计算。 |
 
@@ -129,17 +130,17 @@ FinDock（财坞）集成 **12 大专业模块**，桌面端与 Android 端**不
 
 ---
 
-## 📦 全平台下载（v1.14.0）
+## 📦 全平台下载（v1.15.0）
 
 > 官网直链与 GitHub Releases 同步发布，桌面端与 Android 端均内置自动检测与秒级热更新。也可前往 [GitHub Releases](https://github.com/Leemuss/FinDock/releases) 查看全部历史版本。
 
 | 操作系统 | 架构 / 版本 | 下载链接 | 说明 |
 | :--- | :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.14.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
-| **macOS** | Intel (x64) | [FinDock-1.14.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
-| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.14.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-Setup-1.14.0.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
-| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.14.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-Portable-1.14.0.exe) | 免安装单文件，双击即用 |
-| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.14.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.14.0/FinDock-1.14.0-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
+| **macOS** | Apple Silicon (M1 / M2 / M3 / M4) | [FinDock-1.15.0-mac-arm64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-mac-arm64.dmg) | 适配 M 系列芯片 Mac，原生毛玻璃交通灯顶栏 |
+| **macOS** | Intel (x64) | [FinDock-1.15.0-mac-x64.dmg](https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-mac-x64.dmg) | 适配 Intel 处理器 Mac |
+| **Windows** | Windows 10 / 11 标准安装版 (x64) | [FinDock-Setup-1.15.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-Setup-1.15.0.exe) | NSIS 向导安装，支持自定义目录与秒级热更新 |
+| **Windows** | Windows 10 / 11 绿色便携版 (x64) | [FinDock-Portable-1.15.0.exe](https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-Portable-1.15.0.exe) | 免安装单文件，双击即用 |
+| **Android** | Android 5.1+ 永久签名直装版 (APK) | [FinDock-1.15.0-android.apk](https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-android.apk) | 支持本地直连、原生下载目录备份、秒级热更新与直接覆盖升级 |
 
 > **macOS 首次启动提示**：首次拖入「应用程序」后若系统提示无法验证开发者，在终端执行一次：
 > ```bash

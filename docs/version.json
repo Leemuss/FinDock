@@ -1,38 +1,38 @@
 {
-  "version": "1.15.0",
+  "version": "1.15.1",
   "minCoreVersion": "1.6.8",
-  "publishedAt": "2026-12-30T08:40:00Z",
-  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.15.0",
-  "releaseNotes": "### FinDock v1.15.0 独立「市场情绪」温度中心 + 融资融券全景 + 自选持仓公告推送 + 红线风控哨兵（全端热更新）\n- **情绪复盘提速百倍 & 升级独立一级页面「市场情绪」**：云端全新日度预聚合引擎将情绪加载耗时由秒级降至毫秒级；独立升级为「市场情绪」工作台，内置 Apple 原生风格 **0–100° 五维市场温度计**（涨跌赚钱效应、涨停连板动能、封板承接强弱、量能活跃分位、主力两融偏好）、全市场涨跌分布与中位数赚钱效应条、三轨多周期情绪联动图、涨停主线行业 Top 8、连板梯队与跌停风险对照。\n- **新增完整「融资融券」全景看板与标的变动监测**：在「每日数据 → 融资融券」（支持从市场情绪页一键直达）上线全市场两融余额、融资净买入、融券余额走势图及个股排行；每日自动比对交易所两融标的名单，第一时间捕捉 **调出两融 / 新调入两融** 异动，并在个股 Quick Look 直观展示两融资格与融资余额。\n- **自选与持仓个股公告实时推送**：在「实时消息」新增 **自选与持仓公告** 顶部分栏，自动静默监测持仓与自选 A 股最新交易所官方公告，弹出「有 N 条新公告，点击显示」悬浮胶囊与未读角标；个股 Quick Look 同步新增「公告与两融」分栏。\n- **智能自动风控哨兵（公告红线 / 调出两融 / 暴跌与 ST 红线）**：在「智能条件提醒中心」顶部新增 Apple 原生 Switch 一键开关，自动守护全部持仓与自选股的退市/ST/立案/停牌/减持等风险公告、调出两融标的异动及单日重挫跌幅红线。",
+  "publishedAt": "2026-12-30T09:27:00Z",
+  "releaseUrl": "https://github.com/Leemuss/FinDock/releases/tag/v1.15.1",
+  "releaseNotes": "### FinDock v1.15.1 精确涨跌停与炸板三池分离 + 提醒清空持久化去重 + 站内官方公告正文阅读器（全端热更新）\n- **跌停池与大幅重挫彻底分离 & 双向独立跳转**：市场情绪页将「今日跌停池（精确封板，含连跌停天数与封单）」与「大幅重挫监控（未跌停杀跌 / ST 风险，清晰标注科创/创业/北交/ST）」彻底拆分，消除口径歧义，并支持分别一键跳转至「涨跌停复盘 → 跌停池」与「每日股票 → 跌幅榜」。\n- **官方涨停 / 炸板 / 跌停三池精确同步 & 短线接力溢价**：修复涨停池跨日叠加与午盘炸板残留，正式接入官方炸板池与跌停池，对齐专业真实封板率（涨停 / [涨停 + 炸板]）；新增昨日涨停今日均溢价、红盘率与连板晋级率；每日数据「涨跌停复盘」升级为三合一全表。\n- **站内官方公告正文阅读器**：全面解决外部公告网页空白问题，点击任意公告（实时消息、个股体检、提醒中心）均可直接在站内 Apple 风格弹窗阅读完整公告正文（支持多页翻页）并一键打开核验官方 PDF 原件。\n- **提醒中心清空持久化去重 & 分板精准红线**：清空或单条忽略告警后持久化记录去重指纹，同类当日事件绝不再反复弹出；风控哨兵按主板 10% / 双创 20% / 北交 30% / 主板 ST 5% 独立区分跌停告警与重挫告警，且在「已触发消息」页默认折叠为单行状态条提升移动端可读性。",
   "assets": {
     "hot": {
-      "name": "findock-hot-bundle-1.15.0.json.gz",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/findock-hot-bundle-1.15.0.json.gz",
-      "size": 501830
+      "name": "findock-hot-bundle-1.15.1.json.gz",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/findock-hot-bundle-1.15.1.json.gz",
+      "size": 511433
     },
     "android": {
-      "name": "FinDock-1.15.0-android.apk",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-android.apk",
+      "name": "FinDock-1.15.1-android.apk",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/FinDock-1.15.1-android.apk",
       "size": 3200000
     },
     "winSetup": {
-      "name": "FinDock-Setup-1.15.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-Setup-1.15.0.exe",
+      "name": "FinDock-Setup-1.15.1.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/FinDock-Setup-1.15.1.exe",
       "size": 83000000
     },
     "winPortable": {
-      "name": "FinDock-Portable-1.15.0.exe",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-Portable-1.15.0.exe",
+      "name": "FinDock-Portable-1.15.1.exe",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/FinDock-Portable-1.15.1.exe",
       "size": 82800000
     },
     "macArm64": {
-      "name": "FinDock-1.15.0-mac-arm64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-mac-arm64.dmg",
+      "name": "FinDock-1.15.1-mac-arm64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/FinDock-1.15.1-mac-arm64.dmg",
       "size": 98900000
     },
     "macX64": {
-      "name": "FinDock-1.15.0-mac-x64.dmg",
-      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.0/FinDock-1.15.0-mac-x64.dmg",
+      "name": "FinDock-1.15.1-mac-x64.dmg",
+      "url": "https://github.com/Leemuss/FinDock/releases/download/v1.15.1/FinDock-1.15.1-mac-x64.dmg",
       "size": 103900000
     }
   }
